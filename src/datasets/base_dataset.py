@@ -80,24 +80,25 @@ class BaseDataset(Dataset):
         """
         data_dict = self._index[ind]
         audio_path = data_dict["path"]
-        audio = self.load_audio(audio_path)
+
+        ori_audio = self.load_audio(audio_path)
+        audio = self.preprocess_audio(ori_audio)
+
         text = data_dict["text"]
-        text_encoded = self.text_encoder.encode(text)
+        audio_len = data_dict["audio_len"]
+        # text_encoded = self.text_encoder.encode(text)
 
         spectrogram = self.get_spectrogram(audio)
+        spectrogram = self.preprocess_spectrogram(spectrogram)
 
         instance_data = {
             "audio": audio,
             "spectrogram": spectrogram,
             "text": text,
-            "text_encoded": text_encoded,
+            # "text_encoded": text_encoded,
             "audio_path": audio_path,
+            "audio_len": audio_len,
         }
-
-        # TODO think of how to apply wave augs before calculating spectrogram
-        # Note: you may want to preserve both audio in time domain and
-        # in time-frequency domain for logging
-        instance_data = self.preprocess_data(instance_data)
 
         return instance_data
 
@@ -126,6 +127,19 @@ class BaseDataset(Dataset):
             spectrogram (Tensor): spectrogram for the audio.
         """
         return self.instance_transforms["get_spectrogram"](audio)
+
+    def preprocess_audio(self, audio: torch.Tensor) -> torch.Tensor:
+        audio
+        if self.instance_transforms is not None:
+            if "audio" in self.instance_transforms:
+                audio = self.instance_transforms["audio"](audio)
+        return audio
+
+    def preprocess_spectrogram(self, spec: torch.Tensor):
+        if self.instance_transforms is not None:
+            if "spectrogram" in self.instance_transforms:
+                spec = self.instance_transforms["spectrogram"](spec)
+        return spec
 
     def preprocess_data(self, instance_data):
         """

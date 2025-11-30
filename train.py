@@ -1,4 +1,5 @@
 import warnings
+from itertools import chain
 
 import hydra
 import torch
@@ -6,13 +7,14 @@ from hydra.utils import instantiate
 from omegaconf import OmegaConf
 
 from src.datasets.data_utils import get_dataloaders
+from src.model import HiFiGan
 from src.trainer import Trainer
 from src.utils.init_utils import set_random_seed, setup_saving_and_logging
 
 warnings.filterwarnings("ignore", category=UserWarning)
 
 
-@hydra.main(version_base=None, config_path="src/configs", config_name="baseline")
+@hydra.main(version_base=None, config_path="src/configs", config_name="train")
 def main(config):
     """
     Main script for training. Instantiates the model, optimizer, scheduler,
@@ -41,7 +43,7 @@ def main(config):
     dataloaders, batch_transforms = get_dataloaders(config, text_encoder, device)
 
     # build model architecture, then print to console
-    model = instantiate(config.model, n_tokens=len(text_encoder)).to(device)
+    model: HiFiGan = instantiate(config.model).to(device)
     logger.info(model)
 
     # get function handles of loss and metrics
@@ -56,9 +58,15 @@ def main(config):
             )
 
     # build optimizer, learning rate scheduler
-    trainable_params = filter(lambda p: p.requires_grad, model.parameters())
-    optimizer = instantiate(config.optimizer, params=trainable_params)
-    lr_scheduler = instantiate(config.lr_scheduler, optimizer=optimizer)
+    g_trainable_params = filter(lambda p: p.requires_grad, model.generator.parameters())
+    g_optimizer = instantiate(config.g_optimizer, params=g_trainable_params)
+    g_lr_scheduler = instantiate(config.g_lr_scheduler, optimizer=g_optimizer)
+
+    d_trainable_params = filter(
+        lambda p: p.requires_grad, chain(model.msd.parameters(), model.mpd.parameters())
+    )
+    d_optimizer = instantiate(config.g_optimizer, params=d_trainable_params)
+    d_lr_scheduler = instantiate(config.g_lr_scheduler, optimizer=d_optimizer)
 
     # epoch_len = number of iterations for iteration-based training
     # epoch_len = None or len(dataloader) for epoch-based training
@@ -68,8 +76,10 @@ def main(config):
         model=model,
         criterion=loss_function,
         metrics=metrics,
-        optimizer=optimizer,
-        lr_scheduler=lr_scheduler,
+        g_optimizer=g_optimizer,
+        d_optimizer=d_optimizer,
+        g_lr_scheduler=g_lr_scheduler,
+        d_lr_scheduler=d_lr_scheduler,
         text_encoder=text_encoder,
         config=config,
         device=device,

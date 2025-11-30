@@ -7,6 +7,7 @@ from tqdm.auto import tqdm
 
 from src.datasets.data_utils import inf_loop
 from src.metrics.tracker import MetricTracker
+from src.model import HiFiGan
 from src.utils.io_utils import ROOT_PATH
 
 
@@ -20,8 +21,10 @@ class BaseTrainer:
         model,
         criterion,
         metrics,
-        optimizer,
-        lr_scheduler,
+        g_optimizer,
+        d_optimizer,
+        g_lr_scheduler,
+        d_lr_scheduler,
         text_encoder,
         config,
         device,
@@ -34,7 +37,9 @@ class BaseTrainer:
     ):
         """
         Args:
-            model (nn.Module): PyTorch model.
+            generator (nn.Module): PyTorch model.
+            msd (nn.Module): PyTorch model.
+            mpd (nn.Module): PyTorch model.
             criterion (nn.Module): loss function for model training.
             metrics (dict): dict with the definition of metrics for training
                 (metrics[train]) and inference (metrics[inference]). Each
@@ -68,10 +73,16 @@ class BaseTrainer:
         self.logger = logger
         self.log_step = config.trainer.get("log_step", 50)
 
-        self.model = model
+        self.model: HiFiGan = model
+
         self.criterion = criterion
-        self.optimizer = optimizer
-        self.lr_scheduler = lr_scheduler
+
+        self.g_optimizer = g_optimizer
+        self.d_optimizer = d_optimizer
+
+        self.g_lr_scheduler = g_lr_scheduler
+        self.d_lr_scheduler = g_lr_scheduler
+
         self.text_encoder = text_encoder
         self.batch_transforms = batch_transforms
 
@@ -227,12 +238,19 @@ class BaseTrainer:
             if batch_idx % self.log_step == 0:
                 self.writer.set_step((epoch - 1) * self.epoch_len + batch_idx)
                 self.logger.debug(
-                    "Train Epoch: {} {} Loss: {:.6f}".format(
-                        epoch, self._progress(batch_idx), batch["loss"].item()
+                    "Train Epoch: {} {} Gen Loss: {:.6f} Disc Loss: {:.6f}".format(
+                        epoch,
+                        self._progress(batch_idx),
+                        batch["g_loss"].item(),
+                        batch["d_loss"].item(),
                     )
                 )
                 self.writer.add_scalar(
-                    "learning rate", self.lr_scheduler.get_last_lr()[0]
+                    "learning rate (generator)", self.g_lr_scheduler.get_last_lr()[0]
+                )
+                self.writer.add_scalar(
+                    "learning rate (discriminator)",
+                    self.d_lr_scheduler.get_last_lr()[0],
                 )
                 self._log_scalars(self.train_metrics)
                 self._log_batch(batch_idx, batch)
@@ -470,8 +488,10 @@ class BaseTrainer:
             "arch": arch,
             "epoch": epoch,
             "state_dict": self.model.state_dict(),
-            "optimizer": self.optimizer.state_dict(),
-            "lr_scheduler": self.lr_scheduler.state_dict(),
+            "g_optimizer": self.g_optimizer.state_dict(),
+            "d_optimizer": self.d_optimizer.state_dict(),
+            "g_lr_scheduler": self.g_lr_scheduler.state_dict(),
+            "d_lr_scheduler": self.d_lr_scheduler.state_dict(),
             "monitor_best": self.mnt_best,
             "config": self.config,
         }
@@ -525,8 +545,10 @@ class BaseTrainer:
                 "are not resumed."
             )
         else:
-            self.optimizer.load_state_dict(checkpoint["optimizer"])
-            self.lr_scheduler.load_state_dict(checkpoint["lr_scheduler"])
+            self.g_optimizer.load_state_dict(checkpoint["g_optimizer"])
+            self.d_optimizer.load_state_dict(checkpoint["d_optimizer"])
+            self.g_lr_scheduler.load_state_dict(checkpoint["g_lr_scheduler"])
+            self.d_lr_scheduler.load_state_dict(checkpoint["d_lr_scheduler"])
 
         self.logger.info(
             f"Checkpoint loaded. Resume training from epoch {self.start_epoch}"

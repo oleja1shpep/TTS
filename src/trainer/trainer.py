@@ -1,11 +1,13 @@
 from pathlib import Path
 
 import pandas as pd
+import torch
 
 from src.logger.utils import plot_spectrogram
 from src.metrics.tracker import MetricTracker
 from src.metrics.utils import calc_cer, calc_wer
 from src.trainer.base_trainer import BaseTrainer
+from src.transforms import MelSpectrogramConfig
 
 
 class Trainer(BaseTrainer):
@@ -38,20 +40,34 @@ class Trainer(BaseTrainer):
         metric_funcs = self.metrics["inference"]
         if self.is_train:
             metric_funcs = self.metrics["train"]
-            self.optimizer.zero_grad()
+            self.g_optimizer.zero_grad()
+            self.d_optimizer.zero_grad()
 
-        outputs = self.model(**batch)
-        batch.update(outputs)
+        pred_audio: torch.Tensor = self.model.generator(**batch)
 
-        all_losses = self.criterion(**batch)
-        batch.update(all_losses)
+        s_outputs = self.model.msd(**batch, pred_audio=pred_audio.detach())
+        p_outputs = self.model.mpd(**batch, pred_audio=pred_audio.detach())
+
+        batch["d_loss"] = self.criterion.disc_loss(**(s_outputs | p_outputs))
+        if self.is_train:
+            batch["d_loss"].backward()
+            self.d_optimizer.step()
+            if self.d_lr_scheduler is not None:
+                self.d_lr_scheduler.step()
+
+        batch["pred_audio"] = pred_audio
+
+        s_outputs = self.model.msd(**batch)
+        p_outputs = self.model.mpd(**batch)
+
+        batch["g_loss"] = self.criterion.gen_loss(**(s_outputs | p_outputs | batch))
 
         if self.is_train:
-            batch["loss"].backward()  # sum of all losses is always called loss
+            batch["g_loss"].backward()  # sum of all losses is always called loss
             self._clip_grad_norm()
-            self.optimizer.step()
-            if self.lr_scheduler is not None:
-                self.lr_scheduler.step()
+            self.g_optimizer.step()
+            if self.g_lr_scheduler is not None:
+                self.g_lr_scheduler.step()
 
         # update metrics for each loss (in case of multiple losses)
         for loss_name in self.config.writer.loss_names:
@@ -79,23 +95,24 @@ class Trainer(BaseTrainer):
         # logging scheme might be different for different partitions
         if mode == "train":  # the method is called only every self.log_step steps
             self.log_spectrogram(**batch)
+            self.log_audio(**batch)
         else:
             # Log Stuff
             self.log_spectrogram(**batch)
-            self.log_predictions(**batch)
+            self.log_audio(**batch)
 
     def log_spectrogram(self, spectrogram, **batch):
         spectrogram_for_plot = spectrogram[0].detach().cpu()
         image = plot_spectrogram(spectrogram_for_plot)
         self.writer.add_image("spectrogram", image)
 
+    def log_audio(self, audio, pred_audio, **batch):
+        self.writer.add_audio("target_audio", audio[0], MelSpectrogramConfig.sr)
+        self.writer.add_audio("ored_audio", pred_audio[0], MelSpectrogramConfig.sr)
+
     def log_predictions(
         self, text, log_probs, log_probs_length, audio_path, examples_to_log=10, **batch
     ):
-        # TODO add beam search
-        # Note: by improving text encoder and metrics design
-        # this logging can also be improved significantly
-
         argmax_inds = log_probs.cpu().argmax(-1).numpy()
         argmax_inds = [
             inds[: int(ind_len)]

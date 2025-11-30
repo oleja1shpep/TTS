@@ -1,0 +1,4 @@
+train:
+  _target_: src.datasets.LJspeechDataset
+  part: "train"
+  instance_transforms: ${transforms.instance_transforms.train}

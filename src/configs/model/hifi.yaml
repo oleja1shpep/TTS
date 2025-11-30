@@ -1,0 +1,3 @@
+_target_: src.model.HiFiGan
+hidden: 128
+kernels_u: [16, 16, 4, 4]
