@@ -2,7 +2,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 from torch.nn import Sequential
-from torch.nn.utils import spectral_norm, weight_norm
+from torch.nn.utils import weight_norm
 
 LEAKY_RELU_COEF = 0.05
 

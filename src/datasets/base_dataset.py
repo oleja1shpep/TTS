@@ -7,6 +7,7 @@ import torchaudio
 from torch.utils.data import Dataset
 
 from src.text_encoder import CTCTextEncoder
+from src.transforms import MelSpectrogramConfig
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +25,7 @@ class BaseDataset(Dataset):
         self,
         index,
         text_encoder=None,
-        target_sr=16000,
+        target_sr=MelSpectrogramConfig.sr,
         limit=None,
         max_audio_length=None,
         max_text_length=None,

@@ -1,6 +1,7 @@
 import torch
 from torch import nn
 from torch.nn import Sequential
+from torch.nn.utils import weight_norm
 
 from src.transforms import MelSpectrogramConfig
 
@@ -23,12 +24,14 @@ class SubBlock(nn.Module):
             *[
                 Sequential(
                     nn.LeakyReLU(LEAKY_RELU_COEF),
-                    nn.Conv1d(
-                        in_channels=hidden,
-                        out_channels=hidden,
-                        kernel_size=kernel_size,
-                        dilation=dilation,
-                        padding="same",
+                    weight_norm(
+                        nn.Conv1d(
+                            in_channels=hidden,
+                            out_channels=hidden,
+                            kernel_size=kernel_size,
+                            dilation=dilation,
+                            padding="same",
+                        )
                     ),
                 )
                 for dilation in dilations
@@ -116,11 +119,13 @@ class Generator(nn.Module):
         """
         super().__init__()
 
-        self.init_conv = nn.Conv1d(
-            in_channels=MelSpectrogramConfig.n_mels,
-            out_channels=hidden,
-            kernel_size=7,
-            padding=3,
+        self.init_conv = weight_norm(
+            nn.Conv1d(
+                in_channels=MelSpectrogramConfig.n_mels,
+                out_channels=hidden,
+                kernel_size=7,
+                padding=3,
+            )
         )
 
         self.blocks = Sequential(
@@ -141,11 +146,13 @@ class Generator(nn.Module):
 
         self.out = Sequential(
             nn.LeakyReLU(LEAKY_RELU_COEF),
-            nn.Conv1d(
-                in_channels=hidden // (2 ** len(kernels_u)),
-                out_channels=1,
-                kernel_size=7,
-                padding=3,
+            weight_norm(
+                nn.Conv1d(
+                    in_channels=hidden // (2 ** len(kernels_u)),
+                    out_channels=1,
+                    kernel_size=7,
+                    padding=3,
+                )
             ),
         )
 

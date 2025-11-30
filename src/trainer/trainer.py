@@ -108,7 +108,7 @@ class Trainer(BaseTrainer):
 
     def log_audio(self, audio, pred_audio, **batch):
         self.writer.add_audio("target_audio", audio[0], MelSpectrogramConfig.sr)
-        self.writer.add_audio("ored_audio", pred_audio[0], MelSpectrogramConfig.sr)
+        self.writer.add_audio("pred_audio", pred_audio[0], MelSpectrogramConfig.sr)
 
     def log_predictions(
         self, text, log_probs, log_probs_length, audio_path, examples_to_log=10, **batch
