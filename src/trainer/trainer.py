@@ -41,6 +41,8 @@ class Trainer(BaseTrainer):
         metric_funcs = self.metrics["inference"]
         if self.is_train:
             metric_funcs = self.metrics["train"]
+            if (batch_idx) % accumulation_step == 0:
+                self.d_optimizer.zero_grad()
 
         pred_audio: torch.Tensor = self.model.generator(**batch)
 
@@ -53,9 +55,12 @@ class Trainer(BaseTrainer):
             if (batch_idx + 1) % accumulation_step == 0:
                 self._clip_grad_norm()
                 self.d_optimizer.step()
-                self.d_optimizer.zero_grad()
             if self.d_lr_scheduler is not None:
                 self.d_lr_scheduler.step()
+
+        if self.is_train:
+            if (batch_idx) % accumulation_step == 0:
+                self.g_optimizer.zero_grad()
 
         batch["pred_audio"] = pred_audio
 
@@ -69,7 +74,6 @@ class Trainer(BaseTrainer):
             if (batch_idx + 1) % accumulation_step == 0:
                 self._clip_grad_norm()
                 self.g_optimizer.step()
-                self.g_optimizer.zero_grad()
             if self.g_lr_scheduler is not None:
                 self.g_lr_scheduler.step()
 

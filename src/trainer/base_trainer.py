@@ -81,7 +81,7 @@ class BaseTrainer:
         self.d_optimizer = d_optimizer
 
         self.g_lr_scheduler = g_lr_scheduler
-        self.d_lr_scheduler = g_lr_scheduler
+        self.d_lr_scheduler = d_lr_scheduler
 
         self.text_encoder = text_encoder
         self.batch_transforms = batch_transforms

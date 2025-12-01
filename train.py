@@ -65,8 +65,8 @@ def main(config):
     d_trainable_params = filter(
         lambda p: p.requires_grad, chain(model.msd.parameters(), model.mpd.parameters())
     )
-    d_optimizer = instantiate(config.g_optimizer, params=d_trainable_params)
-    d_lr_scheduler = instantiate(config.g_lr_scheduler, optimizer=d_optimizer)
+    d_optimizer = instantiate(config.d_optimizer, params=d_trainable_params)
+    d_lr_scheduler = instantiate(config.d_lr_scheduler, optimizer=d_optimizer)
 
     # epoch_len = number of iterations for iteration-based training
     # epoch_len = None or len(dataloader) for epoch-based training

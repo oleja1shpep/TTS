@@ -8,7 +8,7 @@ defaults:
   - _self_
 g_optimizer:
   _target_: torch.optim.AdamW
-  lr: 5e-5
+  lr: 1e-4
   weight_decay: 0.01
   betas: [0.8, 0.999]
 g_lr_scheduler:
@@ -36,10 +36,10 @@ loss_function:
 text_encoder:
   _target_: src.text_encoder.CTCTextEncoder
 trainer:
-  log_step: 50
+  log_step: 100
   n_epochs: 10
   epoch_len: 1000
-  accumulation_step: 10
+  accumulation_step: 1
   device_tensors: ["spectrogram", "audio"] # which tensors should be on device (ex. GPU)
   resume_from: null # null or path to the checkpoint dir with *.pth and config.yaml
   device: auto # device name or "auto"
