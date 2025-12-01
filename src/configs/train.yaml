@@ -14,12 +14,12 @@ g_optimizer:
 g_lr_scheduler:
   _target_: torch.optim.lr_scheduler.StepLR
   step_size: ${trainer.epoch_len}
-  gamma: 0.999
+  gamma: 0.9
 d_optimizer:
   _target_: torch.optim.AdamW
-  lr: 2e-4
-  weight_decay: 0.01
-  betas: [0.8, 0.999]
+  lr: ${g_optimizer.lr}
+  weight_decay: ${g_optimizer.weight_decay}
+  betas: ${g_optimizer.betas}
 # d_lr_scheduler:
 #   _target_: torch.optim.lr_scheduler.OneCycleLR
 #   max_lr: ${d_optimizer.lr}
@@ -30,7 +30,7 @@ d_optimizer:
 d_lr_scheduler:
   _target_: torch.optim.lr_scheduler.StepLR
   step_size: ${trainer.epoch_len}
-  gamma: 0.999
+  gamma: ${g_lr_scheduler.gamma}
 loss_function:
   _target_: src.loss.HiFiLoss
 text_encoder:
@@ -48,3 +48,5 @@ trainer:
   early_stop: ${trainer.n_epochs} # epochs for early stopping
   save_dir: "saved"
   seed: 1
+dataloader:
+  batch_size: 16
