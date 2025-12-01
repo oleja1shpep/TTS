@@ -53,7 +53,7 @@ class Trainer(BaseTrainer):
         if self.is_train:
             batch["d_loss"].backward()
             if (batch_idx + 1) % accumulation_step == 0:
-                self._clip_grad_norm()
+                self._clip_grad_norm(generator=False)
                 self.d_optimizer.step()
             if self.d_lr_scheduler is not None:
                 self.d_lr_scheduler.step()
@@ -72,7 +72,7 @@ class Trainer(BaseTrainer):
         if self.is_train:
             batch["g_loss"].backward()  # sum of all losses is always called loss
             if (batch_idx + 1) % accumulation_step == 0:
-                self._clip_grad_norm()
+                self._clip_grad_norm(generator=True)
                 self.g_optimizer.step()
             if self.g_lr_scheduler is not None:
                 self.g_lr_scheduler.step()

@@ -1,4 +1,5 @@
 from abc import abstractmethod
+from itertools import chain
 
 import torch
 from numpy import inf
@@ -396,15 +397,22 @@ class BaseTrainer:
                 )
         return batch
 
-    def _clip_grad_norm(self):
+    def _clip_grad_norm(self, generator=True):
         """
         Clips the gradient norm by the value defined in
         config.trainer.max_grad_norm
         """
         if self.config["trainer"].get("max_grad_norm", None) is not None:
-            clip_grad_norm_(
-                self.model.parameters(), self.config["trainer"]["max_grad_norm"]
-            )
+            if generator:
+                clip_grad_norm_(
+                    self.model.generator.parameters(),
+                    self.config["trainer"]["max_grad_norm"],
+                )
+            else:
+                clip_grad_norm_(
+                    chain(self.model.msd.parameters(), self.model.mpd.parameters()),
+                    self.config["trainer"]["max_grad_norm"],
+                )
 
     @torch.no_grad()
     def _get_grad_norm(self, norm_type=2):
