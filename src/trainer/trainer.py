@@ -15,7 +15,7 @@ class Trainer(BaseTrainer):
     Trainer class. Defines the logic of batch logging and processing.
     """
 
-    def process_batch(self, batch, metrics: MetricTracker):
+    def process_batch(self, batch_idx, batch, metrics: MetricTracker):
         """
         Run batch through the model, compute metrics, compute loss,
         and do training step (during training stage).
@@ -34,14 +34,13 @@ class Trainer(BaseTrainer):
                 the dataloader (possibly transformed via batch transform),
                 model outputs, and losses.
         """
+        accumulation_step = self.config.trainer.accumulation_step
         batch = self.move_batch_to_device(batch)
         batch = self.transform_batch(batch)  # transform batch on device -- faster
 
         metric_funcs = self.metrics["inference"]
         if self.is_train:
             metric_funcs = self.metrics["train"]
-            self.g_optimizer.zero_grad()
-            self.d_optimizer.zero_grad()
 
         pred_audio: torch.Tensor = self.model.generator(**batch)
 
@@ -51,7 +50,10 @@ class Trainer(BaseTrainer):
         batch["d_loss"] = self.criterion.disc_loss(**(s_outputs | p_outputs))
         if self.is_train:
             batch["d_loss"].backward()
-            self.d_optimizer.step()
+            if (batch_idx + 1) % accumulation_step == 0:
+                self._clip_grad_norm()
+                self.d_optimizer.step()
+                self.d_optimizer.zero_grad()
             if self.d_lr_scheduler is not None:
                 self.d_lr_scheduler.step()
 
@@ -64,8 +66,10 @@ class Trainer(BaseTrainer):
 
         if self.is_train:
             batch["g_loss"].backward()  # sum of all losses is always called loss
-            self._clip_grad_norm()
-            self.g_optimizer.step()
+            if (batch_idx + 1) % accumulation_step == 0:
+                self._clip_grad_norm()
+                self.g_optimizer.step()
+                self.g_optimizer.zero_grad()
             if self.g_lr_scheduler is not None:
                 self.g_lr_scheduler.step()
 
