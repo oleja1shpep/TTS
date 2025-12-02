@@ -44,13 +44,12 @@ class Trainer(BaseTrainer):
             if (batch_idx) % accumulation_step == 0:
                 self.d_optimizer.zero_grad()
 
-        with torch.autocast(device_type="cuda"):
-            pred_audio: torch.Tensor = self.model.generator(**batch)
+        pred_audio: torch.Tensor = self.model.generator(**batch)
 
-            s_outputs = self.model.msd(**batch, pred_audio=pred_audio.detach())
-            p_outputs = self.model.mpd(**batch, pred_audio=pred_audio.detach())
+        s_outputs = self.model.msd(**batch, pred_audio=pred_audio.detach())
+        p_outputs = self.model.mpd(**batch, pred_audio=pred_audio.detach())
 
-            batch["d_loss"] = self.criterion.disc_loss(**(s_outputs | p_outputs))
+        batch["d_loss"] = self.criterion.disc_loss(**(s_outputs | p_outputs))
 
         if self.is_train:
             batch["d_loss"].backward()

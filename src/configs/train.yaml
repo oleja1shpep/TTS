@@ -50,4 +50,4 @@ trainer:
   save_dir: "saved"
   seed: 1
 dataloader:
-  batch_size: 3
+  batch_size: 1
