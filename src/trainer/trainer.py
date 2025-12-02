@@ -58,11 +58,17 @@ class Trainer(BaseTrainer):
             if self.d_lr_scheduler is not None:
                 self.d_lr_scheduler.step()
 
+        self.train_metrics.update(
+            "grad_norm (discriminator)", self._get_grad_norm(generator=False)
+        )
+
         if self.is_train:
             if (batch_idx) % accumulation_step == 0:
                 self.g_optimizer.zero_grad()
 
+        pred_spectrogram = self.mel(pred_audio)
         batch["pred_audio"] = pred_audio
+        batch["pred_spectrogram"] = pred_spectrogram
 
         s_outputs = self.model.msd(**batch)
         p_outputs = self.model.mpd(**batch)
@@ -76,6 +82,10 @@ class Trainer(BaseTrainer):
                 self.g_optimizer.step()
             if self.g_lr_scheduler is not None:
                 self.g_lr_scheduler.step()
+
+        self.train_metrics.update(
+            "grad_norm (generator)", self._get_grad_norm(generator=True)
+        )
 
         # update metrics for each loss (in case of multiple losses)
         for loss_name in self.config.writer.loss_names:
@@ -109,10 +119,14 @@ class Trainer(BaseTrainer):
             self.log_spectrogram(**batch)
             self.log_audio(**batch)
 
-    def log_spectrogram(self, spectrogram, **batch):
+    def log_spectrogram(self, spectrogram, pred_spectrogram, **batch):
         spectrogram_for_plot = spectrogram[0].detach().cpu()
         image = plot_spectrogram(spectrogram_for_plot)
         self.writer.add_image("spectrogram", image)
+
+        pred_spectrogram_for_plot = pred_spectrogram[0].detach().cpu()
+        pred_image = plot_spectrogram(pred_spectrogram_for_plot)
+        self.writer.add_image("pred_spectrogram", pred_image)
 
     def log_audio(self, audio, pred_audio, **batch):
         self.writer.add_audio("target_audio", audio[0], MelSpectrogramConfig.sr)

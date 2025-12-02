@@ -9,6 +9,7 @@ from tqdm.auto import tqdm
 from src.datasets.data_utils import inf_loop
 from src.metrics.tracker import MetricTracker
 from src.model import HiFiGan
+from src.transforms import MelSpectrogram
 from src.utils.io_utils import ROOT_PATH
 
 
@@ -134,7 +135,8 @@ class BaseTrainer:
         self.metrics = metrics
         self.train_metrics = MetricTracker(
             *self.config.writer.loss_names,
-            "grad_norm",
+            "grad_norm (discriminator)",
+            "grad_norm (generator)",
             *[m.name for m in self.metrics["train"]],
             writer=self.writer,
         )
@@ -156,6 +158,8 @@ class BaseTrainer:
 
         if config.trainer.get("from_pretrained") is not None:
             self._from_pretrained(config.trainer.get("from_pretrained"))
+
+        self.mel = MelSpectrogram()
 
     def train(self):
         """
@@ -233,8 +237,6 @@ class BaseTrainer:
                     continue
                 else:
                     raise e
-
-            self.train_metrics.update("grad_norm", self._get_grad_norm())
 
             # log current results
             if batch_idx % self.log_step == 0:
@@ -415,7 +417,7 @@ class BaseTrainer:
                 )
 
     @torch.no_grad()
-    def _get_grad_norm(self, norm_type=2):
+    def _get_grad_norm(self, norm_type=2, generator=True):
         """
         Calculates the gradient norm for logging.
 
@@ -424,12 +426,36 @@ class BaseTrainer:
         Returns:
             total_norm (float): the calculated norm.
         """
-        parameters = self.model.parameters()
+        if generator:
+            parameters = self.model.generator.parameters()
+        else:
+            parameters = chain(self.model.msd.parameters(), self.model.mpd.parameters())
         if isinstance(parameters, torch.Tensor):
             parameters = [parameters]
         parameters = [p for p in parameters if p.grad is not None]
         total_norm = torch.norm(
             torch.stack([torch.norm(p.grad.detach(), norm_type) for p in parameters]),
+            norm_type,
+        )
+        return total_norm.item()
+
+    @torch.no_grad()
+    def _get_weight_norm(self, norm_type=2, generator=True):
+        """
+        Calculates the gradient norm for logging.
+
+        Args:
+            norm_type (float | str | None): the order of the norm.
+        Returns:
+            total_norm (float): the calculated norm.
+        """
+        if generator:
+            parameters = self.model.generator.parameters()
+        else:
+            parameters = chain(self.model.msd.parameters(), self.model.mpd.parameters())
+
+        total_norm = torch.norm(
+            torch.stack([torch.norm(p.data.detach(), norm_type) for p in parameters]),
             norm_type,
         )
         return total_norm.item()

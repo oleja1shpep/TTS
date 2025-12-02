@@ -2,8 +2,6 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from src.transforms import MelSpectrogram
-
 
 class GanLoss(nn.Module):
     def __init__(self):
@@ -46,10 +44,7 @@ class MelSpecLoss(nn.Module):
     def __init__(self):
         super().__init__()
 
-        self.mel = MelSpectrogram()
-
-    def forward(self, spectrogram, pred_audio, **batch) -> torch.Tensor:
-        pred_spectrogram = self.mel(pred_audio)
+    def forward(self, spectrogram, pred_spectrogram, **batch) -> torch.Tensor:
         return F.l1_loss(pred_spectrogram, spectrogram) * 45
 
 
