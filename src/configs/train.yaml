@@ -8,7 +8,7 @@ defaults:
   - _self_
 g_optimizer:
   _target_: torch.optim.AdamW
-  lr: 1e-4
+  lr: 2e-4
   weight_decay: 0.01
   betas: [0.8, 0.999]
 g_lr_scheduler:
@@ -50,4 +50,4 @@ trainer:
   save_dir: "saved"
   seed: 1
 dataloader:
-  batch_size: 1
+  batch_size: 2
