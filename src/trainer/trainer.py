@@ -44,12 +44,14 @@ class Trainer(BaseTrainer):
             if (batch_idx) % accumulation_step == 0:
                 self.d_optimizer.zero_grad()
 
-        pred_audio: torch.Tensor = self.model.generator(**batch)
+        with torch.autocast(device_type="cuda"):
+            pred_audio: torch.Tensor = self.model.generator(**batch)
 
-        s_outputs = self.model.msd(**batch, pred_audio=pred_audio.detach())
-        p_outputs = self.model.mpd(**batch, pred_audio=pred_audio.detach())
+            s_outputs = self.model.msd(**batch, pred_audio=pred_audio.detach())
+            p_outputs = self.model.mpd(**batch, pred_audio=pred_audio.detach())
 
-        batch["d_loss"] = self.criterion.disc_loss(**(s_outputs | p_outputs))
+            batch["d_loss"] = self.criterion.disc_loss(**(s_outputs | p_outputs))
+
         if self.is_train:
             batch["d_loss"].backward()
             if (batch_idx + 1) % accumulation_step == 0:
@@ -70,10 +72,12 @@ class Trainer(BaseTrainer):
         batch["pred_audio"] = pred_audio
         batch["pred_spectrogram"] = pred_spectrogram
 
-        s_outputs = self.model.msd(**batch)
-        p_outputs = self.model.mpd(**batch)
+        with torch.autocast(device_type="cuda"):
+            with torch.no_grad():
+                s_outputs = self.model.msd(**batch)
+                p_outputs = self.model.mpd(**batch)
 
-        batch["g_loss"] = self.criterion.gen_loss(**(s_outputs | p_outputs | batch))
+            batch["g_loss"] = self.criterion.gen_loss(**(s_outputs | p_outputs | batch))
 
         if self.is_train:
             batch["g_loss"].backward()  # sum of all losses is always called loss
