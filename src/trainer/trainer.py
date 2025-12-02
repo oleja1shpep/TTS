@@ -66,7 +66,7 @@ class Trainer(BaseTrainer):
             if (batch_idx) % accumulation_step == 0:
                 self.g_optimizer.zero_grad()
 
-        pred_spectrogram = self.mel(pred_audio)
+        pred_spectrogram = self.mel(pred_audio).squeeze(1)
         batch["pred_audio"] = pred_audio
         batch["pred_spectrogram"] = pred_spectrogram
 
