@@ -159,7 +159,7 @@ class BaseTrainer:
         if config.trainer.get("from_pretrained") is not None:
             self._from_pretrained(config.trainer.get("from_pretrained"))
 
-        self.mel = MelSpectrogram()
+        self.mel = MelSpectrogram().to(device)
 
     def train(self):
         """
