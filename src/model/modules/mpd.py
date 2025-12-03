@@ -30,11 +30,11 @@ class SubDiscriminator(nn.Module):
                     weight_norm(nn.Conv2d(256, 512, (5, 1), (3, 1))),
                     nn.LeakyReLU(LEAKY_RELU_COEF),
                 ),
-                # Sequential(
-                #     weight_norm(nn.Conv2d(512, 1024, (5, 1), padding="same")),
-                #     nn.LeakyReLU(LEAKY_RELU_COEF),
-                # ),
-                weight_norm(nn.Conv2d(512, 1, (3, 1), padding="same")),
+                Sequential(
+                    weight_norm(nn.Conv2d(512, 1024, (5, 1), padding="same")),
+                    nn.LeakyReLU(LEAKY_RELU_COEF),
+                ),
+                weight_norm(nn.Conv2d(1024, 1, (3, 1), padding="same")),
             ]
         )
 
