@@ -50,13 +50,12 @@ class Trainer(BaseTrainer):
             s_outputs = self.model.msd(**batch, pred_audio=pred_audio.detach())
             p_outputs = self.model.mpd(**batch, pred_audio=pred_audio.detach())
 
-            batch["d_loss"] = self.criterion.disc_loss(**(s_outputs | p_outputs))
+            batch["disc_loss"] = self.criterion.disc_loss(**(s_outputs | p_outputs))
 
         if self.is_train:
-            batch["d_loss"].backward()
-            if (batch_idx + 1) % accumulation_step == 0:
-                self._clip_grad_norm(generator=False)
-                self.d_optimizer.step()
+            batch["disc_loss"].backward()
+            self._clip_grad_norm(generator=False)
+            self.d_optimizer.step()
             if self.d_lr_scheduler is not None:
                 self.d_lr_scheduler.step()
 
@@ -65,8 +64,7 @@ class Trainer(BaseTrainer):
         )
 
         if self.is_train:
-            if (batch_idx) % accumulation_step == 0:
-                self.g_optimizer.zero_grad()
+            self.g_optimizer.zero_grad()
 
         pred_spectrogram = self.mel(pred_audio).squeeze(1)
         batch["pred_audio"] = pred_audio
@@ -77,13 +75,20 @@ class Trainer(BaseTrainer):
                 s_outputs = self.model.msd(**batch)
                 p_outputs = self.model.mpd(**batch)
 
-            batch["g_loss"] = self.criterion.gen_loss(**(s_outputs | p_outputs | batch))
+            tmp_batch = s_outputs | p_outputs | batch
+            batch["adv_loss"] = self.criterion.adv_loss(**tmp_batch)
+            batch["mel_loss"] = self.criterion.mel_loss(**tmp_batch)
+            batch["fm_loss"] = self.criterion.fm_loss(**tmp_batch)
+            batch["gen_loss"] = (
+                batch["adv_loss"]
+                + batch["mel_loss"] * self.criterion.mel_coef
+                + batch["fm_loss"] * self.criterion.fm_coef
+            )
 
         if self.is_train:
-            batch["g_loss"].backward()  # sum of all losses is always called loss
-            if (batch_idx + 1) % accumulation_step == 0:
-                self._clip_grad_norm(generator=True)
-                self.g_optimizer.step()
+            batch["gen_loss"].backward()  # sum of all losses is always called loss
+            self._clip_grad_norm(generator=True)
+            self.g_optimizer.step()
             if self.g_lr_scheduler is not None:
                 self.g_lr_scheduler.step()
 

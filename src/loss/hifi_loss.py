@@ -3,7 +3,7 @@ import torch.nn.functional as F
 from torch import nn
 
 
-class GanLoss(nn.Module):
+class AdvLoss(nn.Module):
     def __init__(self):
         super().__init__()
 
@@ -37,7 +37,7 @@ class FMLoss(nn.Module):
                 p_fmap = pp_fmaps[disc][layer]
                 loss += torch.mean((t_fmap - p_fmap).abs())
 
-        return loss * 2
+        return loss
 
 
 class MelSpecLoss(nn.Module):
@@ -45,18 +45,7 @@ class MelSpecLoss(nn.Module):
         super().__init__()
 
     def forward(self, spectrogram, pred_spectrogram, **batch) -> torch.Tensor:
-        return F.l1_loss(pred_spectrogram, spectrogram) * 45
-
-
-class GenLoss(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.mel_loss = MelSpecLoss()
-        self.fm_loss = FMLoss()
-        self.gan_loss = GanLoss()
-
-    def forward(self, **batch) -> torch.Tensor:
-        return self.mel_loss(**batch) + self.fm_loss(**batch) + self.gan_loss(**batch)
+        return F.l1_loss(pred_spectrogram, spectrogram)
 
 
 class DiscLoss(nn.Module):
@@ -78,5 +67,11 @@ class HiFiLoss(nn.Module):
     def __init__(self):
         super().__init__()
 
-        self.gen_loss = GenLoss()
+        self.mel_coef = 45
+        self.fm_coef = 2
+
+        self.mel_loss = MelSpecLoss()
+        self.fm_loss = FMLoss()
+        self.adv_loss = AdvLoss()
+
         self.disc_loss = DiscLoss()

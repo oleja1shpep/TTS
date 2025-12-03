@@ -242,11 +242,14 @@ class BaseTrainer:
             if batch_idx % self.log_step == 0:
                 self.writer.set_step((epoch - 1) * self.epoch_len + batch_idx)
                 self.logger.debug(
-                    "Train Epoch: {} {} Gen Loss: {:.6f} Disc Loss: {:.6f}".format(
+                    "Train Epoch: {} {} Disc Loss: {:.6f} Gen Loss: {:.6f} | Adv Loss: {:.6f} Mel Loss: {:.6f} FM Loss: {:.6f}".format(
                         epoch,
                         self._progress(batch_idx),
-                        batch["g_loss"].item(),
-                        batch["d_loss"].item(),
+                        batch["disc_loss"].item(),
+                        batch["gen_loss"].item(),
+                        batch["adv_loss"].item(),
+                        batch["mel_loss"].item(),
+                        batch["fm_loss"].item(),
                     )
                 )
                 self.writer.add_scalar(

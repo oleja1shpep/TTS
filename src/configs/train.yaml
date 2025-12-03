@@ -12,25 +12,24 @@ g_optimizer:
   weight_decay: 0.01
   betas: [0.8, 0.999]
 g_lr_scheduler:
-  _target_: torch.optim.lr_scheduler.StepLR
-  step_size: ${trainer.epoch_len}
-  gamma: 0.9
+  _target_: torch.optim.lr_scheduler.OneCycleLR
+  max_lr: ${g_optimizer.lr}
+  pct_start: 0.1
+  steps_per_epoch: ${trainer.epoch_len}
+  epochs: ${trainer.n_epochs}
+  anneal_strategy: cos
 d_optimizer:
   _target_: torch.optim.AdamW
   lr: ${g_optimizer.lr}
   weight_decay: ${g_optimizer.weight_decay}
   betas: ${g_optimizer.betas}
-# d_lr_scheduler:
-#   _target_: torch.optim.lr_scheduler.OneCycleLR
-#   max_lr: ${d_optimizer.lr}
-#   pct_start: 0.1
-#   steps_per_epoch: ${trainer.epoch_len}
-#   epochs: ${trainer.n_epochs}
-#   anneal_strategy: cos
 d_lr_scheduler:
-  _target_: torch.optim.lr_scheduler.StepLR
-  step_size: ${trainer.epoch_len}
-  gamma: ${g_lr_scheduler.gamma}
+  _target_: torch.optim.lr_scheduler.OneCycleLR
+  max_lr: ${d_optimizer.lr}
+  pct_start: 0.1
+  steps_per_epoch: ${trainer.epoch_len}
+  epochs: ${trainer.n_epochs}
+  anneal_strategy: cos
 loss_function:
   _target_: src.loss.HiFiLoss
 text_encoder:
@@ -44,7 +43,7 @@ trainer:
   resume_from: null # null or path to the checkpoint dir with *.pth and config.yaml
   device: auto # device name or "auto"
   override: True # if True, will override the previous run with the same name
-  monitor: "min g_loss_train" # "off" or "max/min metric_name", i.e. our goal is to maximize/minimize metric
+  monitor: "off" # "off" or "max/min metric_name", i.e. our goal is to maximize/minimize metric
   save_period: 5 # checkpoint each save_period epochs in addition to the best epoch
   early_stop: ${trainer.n_epochs} # epochs for early stopping
   save_dir: "saved"
