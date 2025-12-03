@@ -1,4 +1,5 @@
 import torch
+import torch.nn.functional as F
 from torch import nn
 from torch.nn import Sequential
 from torch.nn.utils import weight_norm
@@ -6,44 +7,6 @@ from torch.nn.utils import weight_norm
 from src.transforms import MelSpectrogramConfig
 
 LEAKY_RELU_COEF = 0.05
-
-
-class SubBlock(nn.Module):
-    def __init__(self, hidden: int, kernel_size: int, dilations: list[int]):
-        """
-        hidden : int
-            An integer representing channels dimension
-        kernel_size : int
-            Kernel size of conv
-        dilations : List[int]
-            A list of dilations
-        """
-        super().__init__()
-
-        self.blocks = Sequential(
-            *[
-                Sequential(
-                    nn.LeakyReLU(LEAKY_RELU_COEF),
-                    weight_norm(
-                        nn.Conv1d(
-                            in_channels=hidden,
-                            out_channels=hidden,
-                            kernel_size=kernel_size,
-                            dilation=dilation,
-                            padding="same",
-                        )
-                    ),
-                )
-                for dilation in dilations
-            ]
-        )
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """
-        x : tensor of shape (B, hidden, time)
-        """
-
-        return self.blocks(x)
 
 
 class ResBlock(nn.Module):
@@ -57,10 +20,76 @@ class ResBlock(nn.Module):
             A list of lists of dilations
         """
         super().__init__()
-        self.blocks = nn.ModuleList(
+
+        self.dilations = dilations
+
+        self.first_convs = nn.ModuleList(
             [
-                SubBlock(hidden=hidden, kernel_size=kernel_size, dilations=d)
-                for d in dilations
+                weight_norm(
+                    nn.Conv1d(
+                        hidden,
+                        hidden,
+                        kernel_size,
+                        1,
+                        dilation=dilations[0][0],
+                        padding="same",
+                    )
+                ),
+                weight_norm(
+                    nn.Conv1d(
+                        hidden,
+                        hidden,
+                        kernel_size,
+                        1,
+                        dilation=dilations[1][0],
+                        padding="same",
+                    )
+                ),
+                weight_norm(
+                    nn.Conv1d(
+                        hidden,
+                        hidden,
+                        kernel_size,
+                        1,
+                        dilation=dilations[2][0],
+                        padding="same",
+                    )
+                ),
+            ]
+        )
+
+        self.second_convs = nn.ModuleList(
+            [
+                weight_norm(
+                    nn.Conv1d(
+                        hidden,
+                        hidden,
+                        kernel_size,
+                        1,
+                        dilation=dilations[0][1],
+                        padding="same",
+                    )
+                ),
+                weight_norm(
+                    nn.Conv1d(
+                        hidden,
+                        hidden,
+                        kernel_size,
+                        1,
+                        dilation=dilations[1][1],
+                        padding="same",
+                    )
+                ),
+                weight_norm(
+                    nn.Conv1d(
+                        hidden,
+                        hidden,
+                        kernel_size,
+                        1,
+                        dilation=dilations[2][1],
+                        padding="same",
+                    )
+                ),
             ]
         )
 
@@ -69,9 +98,11 @@ class ResBlock(nn.Module):
         x : tensor of shape (B, hidden, time)
         """
 
-        for block in self.blocks:
-            x = block(x) + x
-
+        for i in range(len(self.dilations)):
+            x_temp = F.leaky_relu(x, LEAKY_RELU_COEF)
+            x_temp = self.first_convs[i](x_temp)
+            x_temp = F.leaky_relu(x_temp, LEAKY_RELU_COEF)
+            x = self.second_convs[i](x_temp) + x
         return x
 
 
@@ -82,13 +113,13 @@ class MRFBlock(nn.Module):
 
     def __init__(self, hidden):
         super().__init__()
-        kernels_r = [3, 7, 11]
-        dilations = [[[1, 1], [3, 1], [5, 1]] for _ in range(len(kernels_r))]
+        self.kernels_r = [3, 7, 11]
+        dilations = [[[1, 1], [3, 1], [5, 1]] for _ in range(len(self.kernels_r))]
 
         self.res_blocks = nn.ModuleList(
             [
                 ResBlock(hidden=hidden, kernel_size=k, dilations=dilations[i])
-                for i, k in enumerate(kernels_r)
+                for i, k in enumerate(self.kernels_r)
             ]
         )
 
@@ -102,7 +133,7 @@ class MRFBlock(nn.Module):
         for block in self.res_blocks[1:]:
             output = output + block(x)
 
-        return output
+        return output / len(self.kernels_r)
 
 
 class Generator(nn.Module):
