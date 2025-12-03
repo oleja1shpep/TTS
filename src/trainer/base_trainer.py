@@ -161,6 +161,9 @@ class BaseTrainer:
 
         self.mel = MelSpectrogram().to(device)
 
+        self.g_scaler = torch.cuda.amp.GradScaler()
+        self.d_scaler = torch.cuda.amp.GradScaler()
+
     def train(self):
         """
         Wrapper around training process to save model on keyboard interrupt.

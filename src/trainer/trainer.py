@@ -53,9 +53,13 @@ class Trainer(BaseTrainer):
             batch["disc_loss"] = self.criterion.disc_loss(**(s_outputs | p_outputs))
 
         if self.is_train:
-            batch["disc_loss"].backward()
-            self._clip_grad_norm(generator=False)
-            self.d_optimizer.step()
+            self.d_scaler.scale(
+                batch["disc_loss"]
+            ).backward()  # sum of all losses is always called loss
+            self.d_scaler.unscale_(self.d_optimizer)
+            self._clip_grad_norm(generator=False)  # clip gradients
+            self.d_scaler.step(self.d_optimizer)
+            self.d_scaler.update()
             if self.d_lr_scheduler is not None:
                 self.d_lr_scheduler.step()
 
@@ -86,9 +90,14 @@ class Trainer(BaseTrainer):
             )
 
         if self.is_train:
-            batch["gen_loss"].backward()  # sum of all losses is always called loss
-            self._clip_grad_norm(generator=True)
-            self.g_optimizer.step()
+            self.g_scaler.scale(
+                batch["gen_loss"]
+            ).backward()  # sum of all losses is always called loss
+            self.g_scaler.unscale_(self.g_optimizer)
+            self._clip_grad_norm(generator=True)  # clip gradients
+            self.g_scaler.step(self.g_optimizer)
+            self.g_scaler.update()
+
             if self.g_lr_scheduler is not None:
                 self.g_lr_scheduler.step()
 
