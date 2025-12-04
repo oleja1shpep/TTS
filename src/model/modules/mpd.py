@@ -48,7 +48,7 @@ class SubDiscriminator(nn.Module):
         B, _, T = x.shape
         rest = (self.period - (T % self.period)) % self.period
 
-        x = torch.cat([x, torch.zeros(B, 1, rest, device=x.device)], dim=-1)
+        x = F.pad(x, (0, rest), "reflect")
 
         x = x.reshape(B, 1, -1, self.period)
 

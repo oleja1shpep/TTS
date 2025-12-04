@@ -168,6 +168,7 @@ class Generator(nn.Module):
                         out_channels=hidden // (2 ** (i + 1)),
                         kernel_size=k,
                         stride=k // 2,
+                        padding=(k - (k // 2)) // 2,
                     ),
                     MRFBlock(hidden=hidden // (2 ** (i + 1))),
                 )
