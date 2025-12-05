@@ -34,8 +34,6 @@ class LJspeechDataset(BaseDataset):
         return index
 
     def _create_index(self, part="train"):
-        if part != "train":
-            raise RuntimeError("The only availible part is train")
         index = []
         split_dir = self._data_dir
 

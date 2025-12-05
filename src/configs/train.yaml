@@ -50,3 +50,6 @@ trainer:
   seed: 1
 dataloader:
   batch_size: 2
+datasets:
+  val:
+    limit: ${dataloader.batch_size}

@@ -2,3 +2,10 @@ train:
   _target_: src.datasets.LJspeechDataset
   part: "train"
   instance_transforms: ${transforms.instance_transforms.train}
+  segment_length: 16384
+val:
+  _target_: src.datasets.LJspeechDataset
+  part: "val"
+  limit: 1
+  instance_transforms: ${transforms.instance_transforms.train}
+  segment_length: null

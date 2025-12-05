@@ -31,6 +31,7 @@ class BaseDataset(Dataset):
         max_text_length=None,
         shuffle_index=False,
         instance_transforms=None,
+        segment_length=None,
     ):
         """
         Args:
@@ -63,6 +64,7 @@ class BaseDataset(Dataset):
         self.text_encoder = text_encoder
         self.target_sr = target_sr
         self.instance_transforms = instance_transforms
+        self.segment_length = segment_length
 
     def __getitem__(self, ind):
         """
@@ -83,6 +85,7 @@ class BaseDataset(Dataset):
         audio_path = data_dict["path"]
 
         ori_audio = self.load_audio(audio_path)
+
         audio = self.preprocess_audio(ori_audio)
 
         text = data_dict["text"]
@@ -115,6 +118,12 @@ class BaseDataset(Dataset):
         target_sr = self.target_sr
         if sr != target_sr:
             audio_tensor = torchaudio.functional.resample(audio_tensor, sr, target_sr)
+
+        if self.segment_length is not None:
+            border_max = audio_tensor.shape[1] - self.segment_length
+            start = np.random.randint(0, border_max)
+            audio_tensor = audio_tensor[:, start : start + self.segment_length]
+
         return audio_tensor
 
     def get_spectrogram(self, audio):
