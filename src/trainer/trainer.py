@@ -75,9 +75,8 @@ class Trainer(BaseTrainer):
         batch["pred_spectrogram"] = pred_spectrogram
 
         with torch.autocast(device_type="cuda"):
-            with torch.no_grad():
-                s_outputs = self.model.msd(**batch)
-                p_outputs = self.model.mpd(**batch)
+            s_outputs = self.model.msd(**batch)
+            p_outputs = self.model.mpd(**batch)
 
             tmp_batch = s_outputs | p_outputs | batch
             batch["adv_loss"] = self.criterion.adv_loss(**tmp_batch)
