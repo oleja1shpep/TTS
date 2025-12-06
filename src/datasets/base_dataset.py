@@ -120,7 +120,7 @@ class BaseDataset(Dataset):
             audio_tensor = torchaudio.functional.resample(audio_tensor, sr, target_sr)
 
         if self.segment_length is not None:
-            border_max = audio_tensor.shape[1] - self.segment_length
+            border_max = max(1, audio_tensor.shape[1] - self.segment_length)
             start = np.random.randint(0, border_max)
             audio_tensor = audio_tensor[:, start : start + self.segment_length]
 

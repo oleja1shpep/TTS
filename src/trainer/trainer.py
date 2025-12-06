@@ -34,23 +34,22 @@ class Trainer(BaseTrainer):
                 the dataloader (possibly transformed via batch transform),
                 model outputs, and losses.
         """
-        accumulation_step = self.config.trainer.accumulation_step
         batch = self.move_batch_to_device(batch)
         batch = self.transform_batch(batch)  # transform batch on device -- faster
 
         metric_funcs = self.metrics["inference"]
         if self.is_train:
             metric_funcs = self.metrics["train"]
-            if (batch_idx) % accumulation_step == 0:
-                self.d_optimizer.zero_grad()
+            self.d_optimizer.zero_grad()
 
         with torch.autocast(device_type="cuda"):
             pred_audio: torch.Tensor = self.model.generator(**batch)
 
-            s_outputs = self.model.msd(**batch, pred_audio=pred_audio.detach())
-            p_outputs = self.model.mpd(**batch, pred_audio=pred_audio.detach())
+            if self.is_train:
+                s_outputs = self.model.msd(**batch, pred_audio=pred_audio.detach())
+                p_outputs = self.model.mpd(**batch, pred_audio=pred_audio.detach())
 
-            batch["disc_loss"] = self.criterion.disc_loss(**(s_outputs | p_outputs))
+                batch["disc_loss"] = self.criterion.disc_loss(**(s_outputs | p_outputs))
 
         if self.is_train:
             self.d_scaler.scale(
@@ -62,10 +61,10 @@ class Trainer(BaseTrainer):
             self.d_scaler.update()
             if self.d_lr_scheduler is not None:
                 self.d_lr_scheduler.step()
-
-        self.train_metrics.update(
-            "grad_norm (discriminator)", self._get_grad_norm(generator=False)
-        )
+        if self.is_train:
+            self.train_metrics.update(
+                "grad_norm (discriminator)", self._get_grad_norm(generator=False)
+            )
 
         if self.is_train:
             self.g_optimizer.zero_grad()
@@ -75,18 +74,19 @@ class Trainer(BaseTrainer):
         batch["pred_spectrogram"] = pred_spectrogram
 
         with torch.autocast(device_type="cuda"):
-            s_outputs = self.model.msd(**batch)
-            p_outputs = self.model.mpd(**batch)
+            if self.is_train:
+                s_outputs = self.model.msd(**batch)
+                p_outputs = self.model.mpd(**batch)
 
-            tmp_batch = s_outputs | p_outputs | batch
-            batch["adv_loss"] = self.criterion.adv_loss(**tmp_batch)
-            batch["mel_loss"] = self.criterion.mel_loss(**tmp_batch)
-            batch["fm_loss"] = self.criterion.fm_loss(**tmp_batch)
-            batch["gen_loss"] = (
-                batch["adv_loss"]
-                + batch["mel_loss"] * self.criterion.mel_coef
-                + batch["fm_loss"] * self.criterion.fm_coef
-            )
+                tmp_batch = s_outputs | p_outputs | batch
+                batch["adv_loss"] = self.criterion.adv_loss(**tmp_batch)
+                batch["mel_loss"] = self.criterion.mel_loss(**tmp_batch)
+                batch["fm_loss"] = self.criterion.fm_loss(**tmp_batch)
+                batch["gen_loss"] = (
+                    batch["adv_loss"]
+                    + batch["mel_loss"] * self.criterion.mel_coef
+                    + batch["fm_loss"] * self.criterion.fm_coef
+                )
 
         if self.is_train:
             self.g_scaler.scale(
@@ -100,13 +100,14 @@ class Trainer(BaseTrainer):
             if self.g_lr_scheduler is not None:
                 self.g_lr_scheduler.step()
 
-        self.train_metrics.update(
-            "grad_norm (generator)", self._get_grad_norm(generator=True)
-        )
+        if self.is_train:
+            self.train_metrics.update(
+                "grad_norm (generator)", self._get_grad_norm(generator=True)
+            )
 
-        # update metrics for each loss (in case of multiple losses)
-        for loss_name in self.config.writer.loss_names:
-            metrics.update(loss_name, batch[loss_name].item())
+            # update metrics for each loss (in case of multiple losses)
+            for loss_name in self.config.writer.loss_names:
+                metrics.update(loss_name, batch[loss_name].item())
 
         for met in metric_funcs:
             metrics.update(met.name, met(**batch))
@@ -145,9 +146,21 @@ class Trainer(BaseTrainer):
         pred_image = plot_spectrogram(pred_spectrogram_for_plot)
         self.writer.add_image("pred_spectrogram", pred_image)
 
-    def log_audio(self, audio, pred_audio, **batch):
-        self.writer.add_audio("target_audio", audio[0], MelSpectrogramConfig.sr)
-        self.writer.add_audio("pred_audio", pred_audio[0], MelSpectrogramConfig.sr)
+    def log_audio(self, audio, pred_audio, audio_len, **batch):
+        if self.is_train:
+            self.writer.add_audio("target_audio", audio[0], MelSpectrogramConfig.sr)
+            self.writer.add_audio("pred_audio", pred_audio[0], MelSpectrogramConfig.sr)
+        else:
+            self.writer.add_audio(
+                "target_audio",
+                audio[0, :, : int(audio_len[0] * MelSpectrogramConfig.sr)],
+                MelSpectrogramConfig.sr,
+            )
+            self.writer.add_audio(
+                "pred_audio",
+                pred_audio[0, :, : int(audio_len[0] * MelSpectrogramConfig.sr)],
+                MelSpectrogramConfig.sr,
+            )
 
     def log_predictions(
         self, text, log_probs, log_probs_length, audio_path, examples_to_log=10, **batch

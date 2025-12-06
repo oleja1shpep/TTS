@@ -28,6 +28,7 @@ def collate_fn(dataset_items: list[dict]):
 
     return dict(
         text=[item["text"] for item in dataset_items],
+        audio_len=[item["audio_len"] for item in dataset_items],
         spectrogram=spectrogram,
         audio=audio,
     )

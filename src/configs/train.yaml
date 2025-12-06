@@ -14,10 +14,14 @@ g_optimizer:
 g_lr_scheduler:
   _target_: torch.optim.lr_scheduler.OneCycleLR
   max_lr: ${g_optimizer.lr}
-  pct_start: 0.1
+  pct_start: 0.005
   steps_per_epoch: ${trainer.epoch_len}
   epochs: ${trainer.n_epochs}
   anneal_strategy: cos
+  final_div_factor: 2
+  # _target_: torch.optim.lr_scheduler.StepLR
+  # step_size: ${trainer.epoch_len}
+  # gamma: 0.85
 d_optimizer:
   _target_: torch.optim.AdamW
   lr: ${g_optimizer.lr}
@@ -26,30 +30,30 @@ d_optimizer:
 d_lr_scheduler:
   _target_: torch.optim.lr_scheduler.OneCycleLR
   max_lr: ${d_optimizer.lr}
-  pct_start: 0.1
+  pct_start: 0.01
   steps_per_epoch: ${trainer.epoch_len}
   epochs: ${trainer.n_epochs}
   anneal_strategy: cos
+  final_div_factor: ${g_lr_scheduler.final_div_factor}
 loss_function:
   _target_: src.loss.HiFiLoss
 text_encoder:
   _target_: src.text_encoder.CTCTextEncoder
 trainer:
   log_step: 100
-  n_epochs: 10
+  n_epochs: 60
   epoch_len: 1000
-  accumulation_step: 1
   device_tensors: ["spectrogram", "audio"] # which tensors should be on device (ex. GPU)
   resume_from: null # null or path to the checkpoint dir with *.pth and config.yaml
   device: auto # device name or "auto"
   override: True # if True, will override the previous run with the same name
   monitor: "off" # "off" or "max/min metric_name", i.e. our goal is to maximize/minimize metric
-  save_period: 5 # checkpoint each save_period epochs in addition to the best epoch
+  save_period: 1 # checkpoint each save_period epochs in addition to the best epoch
   early_stop: ${trainer.n_epochs} # epochs for early stopping
   save_dir: "saved"
   seed: 1
 dataloader:
-  batch_size: 2
+  batch_size: 16
 datasets:
   val:
     limit: ${dataloader.batch_size}
