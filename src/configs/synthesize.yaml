@@ -11,7 +11,7 @@ inferencer:
   outputs_dir: "generated/" # any name here, can be a dataset name
   inputs_dir: "data/datasets/sanity_test"
   seed: 1
-  from_pretrained: "pretrained/model_best.pth" # path to the pretrained model
+  from_pretrained: "pretrained/model_best_tuned_tuned.pth" # path to the pretrained model
   save_mel: False
 dataloader:
   batch_size: 1

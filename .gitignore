@@ -111,6 +111,7 @@ wandb/
 .cometml-runs/
 outputs/
 test.ipynb
+report.ipynb
 
 # editor, os cache directory
 .vscode/
