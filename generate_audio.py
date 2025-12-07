@@ -45,7 +45,10 @@ def main(config):
         skip_model_load=False,
     )
 
-    batch = {"id": [config.save_name], "text": [config.input_text]}
+    batch = {
+        "id": [config.inferencer.save_name],
+        "text": [config.inferencer.input_text],
+    }
 
     with torch.no_grad():
         inferencer.process_batch(0, batch, "")

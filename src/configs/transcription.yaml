@@ -8,5 +8,5 @@ inferencer:
   outputs_dir: "generated/"
   from_pretrained: "pretrained/model_best.pth" # path to the pretrained model
   save_mel: true
-input_text: "Hello world!"
-save_name: "test"
+  input_text: "Hello world!"
+  save_name: "test"
