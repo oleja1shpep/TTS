@@ -12,7 +12,7 @@ inferencer:
   inputs_dir: "data/datasets/sanity_test"
   seed: 1
   from_pretrained: "pretrained/model_best.pth" # path to the pretrained model
-  save_mel: true
+  save_mel: False
 dataloader:
   batch_size: 1
 datasets:

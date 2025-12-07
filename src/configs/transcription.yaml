@@ -7,6 +7,6 @@ inferencer:
   seed: 1
   outputs_dir: "generated/"
   from_pretrained: "pretrained/model_best.pth" # path to the pretrained model
-  save_mel: true
+  save_mel: False
   input_text: "Hello world!"
   save_name: "test"
