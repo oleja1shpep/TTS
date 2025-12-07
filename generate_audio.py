@@ -34,8 +34,7 @@ def main(config):
 
     # save_path for model predictions
     save_path: Path = ROOT_PATH / config.inferencer.outputs_dir
-    save_dir = save_path.parent
-    save_dir.mkdir(exist_ok=True, parents=True)
+    save_path.mkdir(exist_ok=True, parents=True)
 
     inferencer = Inferencer(
         model=model,
