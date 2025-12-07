@@ -49,6 +49,7 @@ def main(config):
 
     with torch.no_grad():
         inferencer.process_batch(0, batch, "")
+    print("DONE")
 
 
 if __name__ == "__main__":
