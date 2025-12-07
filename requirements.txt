@@ -20,6 +20,7 @@ datasets
 librosa
 transformers==4.40.2
 huggingface-hub==0.20.3
+accelerate==0.31.0
 hyperpyyaml>=0.0.1
 joblib>=0.14.1
 

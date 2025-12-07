@@ -6,7 +6,7 @@ defaults:
   - _self_
 inferencer:
   device_tensors: ["spectrogram"] # which tensors should be on device (ex. GPU)
-  resynthesize: True
+  resynthesize: False
   device: auto # device name or "auto"
   outputs_dir: "generated/" # any name here, can be a dataset name
   inputs_dir: "data/datasets/sanity_test"
