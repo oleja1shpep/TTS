@@ -48,9 +48,10 @@ class LJspeechDataset(BaseDataset):
 
                 index.append(
                     {
-                        "path": str(audio_path.absolute().resolve()),
-                        "text": text.lower(),
+                        "audio_path": str(audio_path.absolute().resolve()),
+                        "text": text,
                         "audio_len": length,
+                        "id": id,
                     }
                 )
 

@@ -1,0 +1,21 @@
+defaults:
+  - model: hifi
+  - datasets: custom
+  - dataloader: base
+  - transforms: example_only_instance
+  - _self_
+inferencer:
+  device_tensors: ["spectrogram"] # which tensors should be on device (ex. GPU)
+  resynthesize: True
+  device: auto # device name or "auto"
+  outputs_dir: "generated/" # any name here, can be a dataset name
+  inputs_dir: "data/datasets/sanity_test"
+  seed: 1
+  from_pretrained: "pretrained/model_best.pth" # path to the pretrained model
+  save_mel: true
+dataloader:
+  batch_size: 1
+datasets:
+  custom:
+    data_dir: ${inferencer.inputs_dir}
+    use_audio: ${inferencer.resynthesize}

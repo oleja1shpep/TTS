@@ -27,7 +27,6 @@ class BaseTrainer:
         d_optimizer,
         g_lr_scheduler,
         d_lr_scheduler,
-        text_encoder,
         config,
         device,
         dataloaders,
@@ -49,7 +48,6 @@ class BaseTrainer:
             optimizer (Optimizer): optimizer for the model.
             lr_scheduler (LRScheduler): learning rate scheduler for the
                 optimizer.
-            text_encoder (CTCTextEncoder): text encoder.
             config (DictConfig): experiment config containing training config.
             device (str): device for tensors and model.
             dataloaders (dict[DataLoader]): dataloaders for different
@@ -85,7 +83,6 @@ class BaseTrainer:
         self.g_lr_scheduler = g_lr_scheduler
         self.d_lr_scheduler = d_lr_scheduler
 
-        self.text_encoder = text_encoder
         self.batch_transforms = batch_transforms
 
         # define dataloaders
@@ -397,12 +394,13 @@ class BaseTrainer:
         """
         # do batch transforms on device
         transform_type = "train" if self.is_train else "inference"
-        transforms = self.batch_transforms.get(transform_type)
-        if transforms is not None:
-            for transform_name in transforms.keys():
-                batch[transform_name] = transforms[transform_name](
-                    batch[transform_name]
-                )
+        if self.batch_transforms is not None:
+            transforms = self.batch_transforms.get(transform_type)
+            if transforms is not None:
+                for transform_name in transforms.keys():
+                    batch[transform_name] = transforms[transform_name](
+                        batch[transform_name]
+                    )
         return batch
 
     def _clip_grad_norm(self, generator=True):
@@ -615,6 +613,6 @@ class BaseTrainer:
         checkpoint = torch.load(pretrained_path, self.device)
 
         if checkpoint.get("state_dict") is not None:
-            self.model.load_state_dict(checkpoint["state_dict"])
+            self.model.load_state_dict(checkpoint["state_dict"], strict=False)
         else:
             self.model.load_state_dict(checkpoint)

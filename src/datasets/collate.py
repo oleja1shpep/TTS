@@ -15,20 +15,34 @@ def collate_fn(dataset_items: list[dict]):
         result_batch (dict[Tensor]): dict, containing batch-version
             of the tensors.
     """
-    spectrogram = torch.nn.utils.rnn.pad_sequence(
-        [item["spectrogram"].squeeze(0).transpose(0, 1) for item in dataset_items],
-        batch_first=True,
-        padding_value=MelSpectrogramConfig.pad_value,
-    ).transpose(1, 2)
+    batch = dict()
 
-    audio = torch.nn.utils.rnn.pad_sequence(
-        [item["audio"].squeeze(0) for item in dataset_items],
-        batch_first=True,
-    ).unsqueeze(1)
+    if "spectrogram" in dataset_items[0]:
+        batch["spectrogram"] = torch.nn.utils.rnn.pad_sequence(
+            [item["spectrogram"].squeeze(0).transpose(0, 1) for item in dataset_items],
+            batch_first=True,
+            padding_value=MelSpectrogramConfig.pad_value,
+        ).transpose(1, 2)
+    else:
+        batch["spectrogram"] = None
 
-    return dict(
-        text=[item["text"] for item in dataset_items],
-        audio_len=[item["audio_len"] for item in dataset_items],
-        spectrogram=spectrogram,
-        audio=audio,
+    if "audio" in dataset_items[0]:
+        batch["audio"] = torch.nn.utils.rnn.pad_sequence(
+            [item["audio"].squeeze(0) for item in dataset_items],
+            batch_first=True,
+        ).unsqueeze(1)
+    else:
+        batch["audio"] = None
+
+    batch["id"] = [item["id"] for item in dataset_items]
+    batch["text"] = (
+        [item["text"] for item in dataset_items] if "text" in dataset_items[0] else None
     )
+
+    batch["audio_len"] = (
+        [item["audio_len"] for item in dataset_items]
+        if "audio_len" in dataset_items[0]
+        else None
+    )
+
+    return batch

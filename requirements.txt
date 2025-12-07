@@ -15,6 +15,14 @@ hydra-core
 wget
 datasets
 librosa
+g2p-en
+transformers==4.40.2
+more_itertools
+nltk
+
+pynini==2.1.4
+nemo_toolkit
+huggingface-hub==0.20.3
 
 black
 isort

@@ -35,12 +35,9 @@ def main(config):
     else:
         device = config.trainer.device
 
-    # setup text_encoder
-    text_encoder = instantiate(config.text_encoder)
-
     # setup data_loader instances
     # batch_transforms should be put on device
-    dataloaders, batch_transforms = get_dataloaders(config, text_encoder, device)
+    dataloaders, batch_transforms = get_dataloaders(config, device)
 
     # build model architecture, then print to console
     model: HiFiGan = instantiate(config.model).to(device)
@@ -52,10 +49,7 @@ def main(config):
     metrics = {"train": [], "inference": []}
     for metric_type in ["train", "inference"]:
         for metric_config in config.metrics.get(metric_type, []):
-            # use text_encoder in metrics
-            metrics[metric_type].append(
-                instantiate(metric_config, text_encoder=text_encoder)
-            )
+            metrics[metric_type].append(instantiate(metric_config))
 
     # build optimizer, learning rate scheduler
     g_trainable_params = filter(lambda p: p.requires_grad, model.generator.parameters())
@@ -80,7 +74,6 @@ def main(config):
         d_optimizer=d_optimizer,
         g_lr_scheduler=g_lr_scheduler,
         d_lr_scheduler=d_lr_scheduler,
-        text_encoder=text_encoder,
         config=config,
         device=device,
         dataloaders=dataloaders,

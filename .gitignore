@@ -103,7 +103,10 @@ ENV/
 # input data, saved log, checkpoints, hydra outputs
 data/
 input/
+pretrained/
 saved/
+generated/
+speechbrain/
 wandb/
 .cometml-runs/
 outputs/

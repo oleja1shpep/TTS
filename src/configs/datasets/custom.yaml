@@ -1,0 +1,5 @@
+custom:
+  _target_: src.datasets.CustomDirAudioDataset
+  data_dir: null
+  use_audio: False
+  instance_transforms: ${transforms.instance_transforms.inference}

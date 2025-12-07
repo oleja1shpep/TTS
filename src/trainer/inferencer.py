@@ -1,8 +1,11 @@
+import matplotlib.pyplot as plt
 import torch
+import torchaudio
 from tqdm.auto import tqdm
 
-from src.metrics.tracker import MetricTracker
+from speechbrain.speechbrain.inference.TTS import FastSpeech2
 from src.trainer.base_trainer import BaseTrainer
+from src.transforms import MelSpectrogram, MelSpectrogramConfig
 
 
 class Inferencer(BaseTrainer):
@@ -19,10 +22,8 @@ class Inferencer(BaseTrainer):
         model,
         config,
         device,
-        dataloaders,
-        text_encoder,
         save_path,
-        metrics=None,
+        dataloaders=None,
         batch_transforms=None,
         skip_model_load=False,
     ):
@@ -35,7 +36,6 @@ class Inferencer(BaseTrainer):
             device (str): device for tensors and model.
             dataloaders (dict[DataLoader]): dataloaders for different
                 sets of data.
-            text_encoder (CTCTextEncoder): text encoder.
             save_path (str): path to save model predictions and other
                 information.
             metrics (dict): dict with the definition of metrics for
@@ -53,6 +53,12 @@ class Inferencer(BaseTrainer):
             skip_model_load or config.inferencer.get("from_pretrained") is not None
         ), "Provide checkpoint or set skip_model_load=True"
 
+        self.acoustic_model: FastSpeech2 = FastSpeech2.from_hparams(
+            source="speechbrain/tts-fastspeech2-ljspeech",
+            savedir="speechbrain/pretrained_models/tts-fastspeech2-ljspeech",
+        ).to(device)
+        self.acoustic_model.eval()
+
         self.config = config
         self.cfg_trainer = self.config.inferencer
 
@@ -61,28 +67,20 @@ class Inferencer(BaseTrainer):
         self.model = model
         self.batch_transforms = batch_transforms
 
-        self.text_encoder = text_encoder
-
         # define dataloaders
-        self.evaluation_dataloaders = {k: v for k, v in dataloaders.items()}
+        if dataloaders is not None:
+            self.evaluation_dataloaders = {k: v for k, v in dataloaders.items()}
 
         # path definition
 
         self.save_path = save_path
 
-        # define metrics
-        self.metrics = metrics
-        if self.metrics is not None:
-            self.evaluation_metrics = MetricTracker(
-                *[m.name for m in self.metrics["inference"]],
-                writer=None,
-            )
-        else:
-            self.evaluation_metrics = None
-
         if not skip_model_load:
             # init model
             self._from_pretrained(config.inferencer.get("from_pretrained"))
+
+        self.mel = MelSpectrogram().to(device)
+        self.is_train = False
 
     def run_inference(self):
         """
@@ -92,13 +90,11 @@ class Inferencer(BaseTrainer):
             part_logs (dict): part_logs[part_name] contains logs
                 for the part_name partition.
         """
-        part_logs = {}
-        for part, dataloader in self.evaluation_dataloaders.items():
-            logs = self._inference_part(part, dataloader)
-            part_logs[part] = logs
-        return part_logs
 
-    def process_batch(self, batch_idx, batch, metrics, part):
+        for part, dataloader in self.evaluation_dataloaders.items():
+            self._inference_part(part, dataloader)
+
+    def process_batch(self, batch_idx, batch, part):
         """
         Run batch through the model, compute metrics, and
         save predictions to disk.
@@ -120,44 +116,58 @@ class Inferencer(BaseTrainer):
                 the dataloader (possibly transformed via batch transform)
                 and model outputs.
         """
-        # TODO change inference logic so it suits ASR assignment
-        # and task pipeline
+        # BATCH SIZE = 1 important
+
+        if ("spectrogram" not in batch) or (batch["spectrogram"] is None):
+            mel_output, _, _, _ = self.acoustic_model.encode_text(batch["text"])
+            batch["spectrogram"] = mel_output
 
         batch = self.move_batch_to_device(batch)
         batch = self.transform_batch(batch)  # transform batch on device -- faster
 
-        outputs = self.model(**batch)
-        batch.update(outputs)
+        batch["pred_audio"] = self.model.generator(**batch)  # (B, 1, T)
+        batch["pred_spectrogram"] = self.mel(batch["pred_audio"]).squeeze(1)
 
-        if metrics is not None:
-            for met in self.metrics["inference"]:
-                metrics.update(met.name, met(**batch))
-
-        # Some saving logic. This is an example
-        # Use if you need to save predictions on disk
-
-        batch_size = batch["logits"].shape[0]
-        current_id = batch_idx * batch_size
-
-        for i in range(batch_size):
-            # clone because of
-            # https://github.com/pytorch/pytorch/issues/1995
-            logits = batch["logits"][i].clone()
-            label = batch["labels"][i].clone()
-            pred_label = logits.argmax(dim=-1)
-
-            output_id = current_id + i
-
-            output = {
-                "pred_label": pred_label,
-                "label": label,
-            }
-
+        for i in range(len(batch["id"])):
+            transcription_id = batch["id"][i]
             if self.save_path is not None:
-                # you can use safetensors or other lib here
-                torch.save(output, self.save_path / part / f"output_{output_id}.pth")
+                torchaudio.save(
+                    self.save_path / f"{transcription_id}.wav",
+                    batch["pred_audio"][i].cpu(),
+                    MelSpectrogramConfig.sr,
+                )
+
+            if self.config.inferencer.save_mel:
+                self.plot_spectrogram(
+                    batch["pred_spectrogram"][i].detach().cpu(),
+                    batch["spectrogram"][i].detach().cpu(),
+                    transcription_id,
+                )
 
         return batch
+
+    def plot_spectrogram(self, pred_spectrogram, spectrogram, id):
+        """
+        Plot spectrogram
+
+        Args:
+            spectrogram (Tensor): spectrogram tensor.
+            name (None | str): optional name.
+        Returns:
+            image (Image): image of the spectrogram
+        """
+        spec_path = self.save_path / "spectrograms"
+        spec_path.mkdir(exist_ok=True, parents=True)
+
+        fig, ax = plt.subplots(2, 1, figsize=(20, 11))
+        ax[0].pcolormesh(spectrogram)
+        ax[0].set_title("target")
+
+        ax[1].pcolormesh(pred_spectrogram)
+        ax[1].set_title("pred")
+
+        plt.savefig(spec_path / f"{id}.png", format="png")
+        plt.close()
 
     def _inference_part(self, part, dataloader):
         """
@@ -173,11 +183,9 @@ class Inferencer(BaseTrainer):
         self.is_train = False
         self.model.eval()
 
-        self.evaluation_metrics.reset()
-
         # create Save dir
         if self.save_path is not None:
-            (self.save_path / part).mkdir(exist_ok=True, parents=True)
+            (self.save_path).mkdir(exist_ok=True, parents=True)
 
         with torch.no_grad():
             for batch_idx, batch in tqdm(
@@ -189,7 +197,4 @@ class Inferencer(BaseTrainer):
                     batch_idx=batch_idx,
                     batch=batch,
                     part=part,
-                    metrics=self.evaluation_metrics,
                 )
-
-        return self.evaluation_metrics.result()

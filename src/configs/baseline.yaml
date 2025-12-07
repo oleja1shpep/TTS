@@ -18,8 +18,6 @@ lr_scheduler:
   anneal_strategy: cos
 loss_function:
   _target_: src.loss.CTCLossWrapper
-text_encoder:
-  _target_: src.text_encoder.CTCTextEncoder
 trainer:
   log_step: 50
   n_epochs: 50

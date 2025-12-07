@@ -18,7 +18,7 @@ g_lr_scheduler:
   steps_per_epoch: ${trainer.epoch_len}
   epochs: ${trainer.n_epochs}
   anneal_strategy: cos
-  final_div_factor: 2
+  final_div_factor: 0.08
   # _target_: torch.optim.lr_scheduler.StepLR
   # step_size: ${trainer.epoch_len}
   # gamma: 0.85
@@ -37,8 +37,6 @@ d_lr_scheduler:
   final_div_factor: ${g_lr_scheduler.final_div_factor}
 loss_function:
   _target_: src.loss.HiFiLoss
-text_encoder:
-  _target_: src.text_encoder.CTCTextEncoder
 trainer:
   log_step: 100
   n_epochs: 60

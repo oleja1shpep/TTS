@@ -188,31 +188,18 @@ class Generator(nn.Module):
             ),
         )
 
-    def forward(
-        self, spectrogram: torch.Tensor, audio, **batch
-    ) -> dict[str, torch.Tensor]:
+    def forward(self, spectrogram: torch.Tensor, **batch) -> dict[str, torch.Tensor]:
         """
         Model forward method.
 
         Args:
             spectrogram (Tensor): input spectrogram. Tensor of shape (B, mel_dim, T)
-            audio (Tensor): target audui. Tensor of shape (B, 1, Time)
         Returns:
             output (dict): output dict containing pred_audio: tensor of shape (B, 1, Time)
         """
-
-        B, _, audio_len = audio.shape
 
         x = self.init_conv(spectrogram)
         x = self.blocks(x)
         x = self.out(x)
 
-        output = torch.tanh(x)
-
-        if output.shape[-1] >= audio_len:
-            output = output[:, :, :audio_len]
-        else:
-            rest = audio_len - output.shape[-1]
-            output = torch.cat([output, torch.zeros(B, 1, rest)], dim=-1)
-
-        return output
+        return torch.tanh(x)

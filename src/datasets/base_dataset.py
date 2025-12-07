@@ -6,7 +6,6 @@ import torch
 import torchaudio
 from torch.utils.data import Dataset
 
-from src.text_encoder import CTCTextEncoder
 from src.transforms import MelSpectrogramConfig
 
 logger = logging.getLogger(__name__)
@@ -24,11 +23,8 @@ class BaseDataset(Dataset):
     def __init__(
         self,
         index,
-        text_encoder=None,
         target_sr=MelSpectrogramConfig.sr,
         limit=None,
-        max_audio_length=None,
-        max_text_length=None,
         shuffle_index=False,
         instance_transforms=None,
         segment_length=None,
@@ -38,7 +34,6 @@ class BaseDataset(Dataset):
             index (list[dict]): list, containing dict for each element of
                 the dataset. The dict has required metadata information,
                 such as label and object path.
-            text_encoder (CTCTextEncoder): text encoder.
             target_sr (int): supported sample rate.
             limit (int | None): if not None, limit the total number of elements
                 in the dataset to 'limit' elements.
@@ -52,16 +47,12 @@ class BaseDataset(Dataset):
         """
         self._assert_index_is_valid(index)
 
-        index = self._filter_records_from_dataset(
-            index, max_audio_length, max_text_length
-        )
         index = self._shuffle_and_limit_index(index, limit, shuffle_index)
         if not shuffle_index:
             index = self._sort_index(index)
 
         self._index: list[dict] = index
 
-        self.text_encoder = text_encoder
         self.target_sr = target_sr
         self.instance_transforms = instance_transforms
         self.segment_length = segment_length
@@ -82,27 +73,27 @@ class BaseDataset(Dataset):
                 (a single dataset element).
         """
         data_dict = self._index[ind]
-        audio_path = data_dict["path"]
-
-        ori_audio = self.load_audio(audio_path)
-
-        audio = self.preprocess_audio(ori_audio)
-
-        text = data_dict["text"]
-        audio_len = data_dict["audio_len"]
-        # text_encoded = self.text_encoder.encode(text)
-
-        spectrogram = self.get_spectrogram(audio)
-        spectrogram = self.preprocess_spectrogram(spectrogram)
 
         instance_data = {
-            "audio": audio,
-            "spectrogram": spectrogram,
-            "text": text,
-            # "text_encoded": text_encoded,
-            "audio_path": audio_path,
-            "audio_len": audio_len,
+            "id": data_dict["id"],
         }
+
+        if "audio_path" in data_dict:
+            audio_path = data_dict["audio_path"]
+
+            ori_audio = self.load_audio(audio_path)
+            audio = self.preprocess_audio(ori_audio)
+
+            audio_len = data_dict["audio_len"]
+
+            spectrogram = self.get_spectrogram(audio)
+            spectrogram = self.preprocess_spectrogram(spectrogram)
+
+            instance_data["audio"] = audio
+            instance_data["spectrogram"] = spectrogram
+            instance_data["audio_len"] = audio_len
+        else:
+            instance_data["text"] = data_dict["text"]
 
         return instance_data
 
@@ -175,67 +166,6 @@ class BaseDataset(Dataset):
         return instance_data
 
     @staticmethod
-    def _filter_records_from_dataset(
-        index: list,
-        max_audio_length,
-        max_text_length,
-    ) -> list:
-        """
-        Filter some of the elements from the dataset depending on
-        the desired max_test_length or max_audio_length.
-
-        Args:
-            index (list[dict]): list, containing dict for each element of
-                the dataset. The dict has required metadata information,
-                such as label and object path.
-            max_audio_length (int): maximum allowed audio length.
-            max_test_length (int): maximum allowed text length.
-        Returns:
-            index (list[dict]): list, containing dict for each element of
-                the dataset that satisfied the condition. The dict has
-                required metadata information, such as label and object path.
-        """
-        initial_size = len(index)
-        if max_audio_length is not None:
-            exceeds_audio_length = (
-                np.array([el["audio_len"] for el in index]) >= max_audio_length
-            )
-            _total = exceeds_audio_length.sum()
-            logger.info(
-                f"{_total} ({_total / initial_size:.1%}) records are longer then "
-                f"{max_audio_length} seconds. Excluding them."
-            )
-        else:
-            exceeds_audio_length = False
-
-        initial_size = len(index)
-        if max_text_length is not None:
-            exceeds_text_length = (
-                np.array(
-                    [len(CTCTextEncoder.normalize_text(el["text"])) for el in index]
-                )
-                >= max_text_length
-            )
-            _total = exceeds_text_length.sum()
-            logger.info(
-                f"{_total} ({_total / initial_size:.1%}) records are longer then "
-                f"{max_text_length} characters. Excluding them."
-            )
-        else:
-            exceeds_text_length = False
-
-        records_to_filter = exceeds_text_length | exceeds_audio_length
-
-        if records_to_filter is not False and records_to_filter.any():
-            _total = records_to_filter.sum()
-            index = [el for el, exclude in zip(index, records_to_filter) if not exclude]
-            logger.info(
-                f"Filtered {_total} ({_total / initial_size:.1%}) records  from dataset"
-            )
-
-        return index
-
-    @staticmethod
     def _assert_index_is_valid(index):
         """
         Check the structure of the index and ensure it satisfies the desired
@@ -247,17 +177,19 @@ class BaseDataset(Dataset):
                 such as label and object path.
         """
         for entry in index:
-            assert "path" in entry, (
-                "Each dataset item should include field 'path'" " - path to audio file."
+            assert ("text" in entry) or (
+                "audio_path" in entry and "audio_len" in entry
+            ), (
+                "Each dataset item should include field 'text' (object ground-truth transcription)"
+                " or 'audio_path' and 'audio_len' (the info about audio)."
             )
-            assert "text" in entry, (
-                "Each dataset item should include field 'text'"
-                " - object ground-truth transcription."
+            assert "id" in entry, (
+                "Each dataset item should include field 'id'" " - object id."
             )
-            assert "audio_len" in entry, (
-                "Each dataset item should include field 'audio_len'"
-                " - length of the audio."
-            )
+            # assert "audio_len" in entry, (
+            #     "Each dataset item should include field 'audio_len'"
+            #     " - length of the audio."
+            # )
 
     @staticmethod
     def _sort_index(index):
@@ -273,7 +205,7 @@ class BaseDataset(Dataset):
                 of the dataset. The dict has required metadata information,
                 such as label and object path.
         """
-        return sorted(index, key=lambda x: x["audio_len"])
+        return sorted(index, key=lambda x: x["id"])
 
     @staticmethod
     def _shuffle_and_limit_index(index, limit, shuffle_index):

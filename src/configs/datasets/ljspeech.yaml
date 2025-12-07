@@ -7,5 +7,5 @@ val:
   _target_: src.datasets.LJspeechDataset
   part: "val"
   limit: 1
-  instance_transforms: ${transforms.instance_transforms.train}
+  instance_transforms: ${transforms.instance_transforms.inference}
   segment_length: null

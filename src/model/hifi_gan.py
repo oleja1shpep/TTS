@@ -10,7 +10,7 @@ class HiFiGan(nn.Module):
     HiFiGan
     """
 
-    def __init__(self, hidden=512, kernels_u=[16, 16, 4, 4]):
+    def __init__(self, hidden=512, kernels_u=[16, 16, 4, 4], generator_only=False):
         """
         Args:
             n_feats (int): number of input features.
@@ -18,9 +18,11 @@ class HiFiGan(nn.Module):
             fc_hidden (int): number of hidden features.
         """
         super().__init__()
+        self.generator_only = generator_only
         self.generator = Generator(hidden, kernels_u)
-        self.msd = MSD()
-        self.mpd = MPD()
+        if not generator_only:
+            self.msd = MSD()
+            self.mpd = MPD()
 
     def __str__(self):
         """
@@ -28,9 +30,10 @@ class HiFiGan(nn.Module):
         """
         all_parameters = sum([p.numel() for p in self.parameters()])
 
-        gen_parameters = sum([p.numel() for p in self.generator.parameters()])
-        msd_parameters = sum([p.numel() for p in self.msd.parameters()])
-        mpd_parameters = sum([p.numel() for p in self.mpd.parameters()])
+        if not self.generator_only:
+            gen_parameters = sum([p.numel() for p in self.generator.parameters()])
+            msd_parameters = sum([p.numel() for p in self.msd.parameters()])
+            mpd_parameters = sum([p.numel() for p in self.mpd.parameters()])
 
         trainable_parameters = sum(
             [p.numel() for p in self.parameters() if p.requires_grad]
@@ -38,9 +41,10 @@ class HiFiGan(nn.Module):
 
         result_info = super().__str__()
         result_info = result_info + f"\nAll parameters: {all_parameters}"
-        result_info = result_info + f"\nGenerator parameters: {gen_parameters}"
-        result_info = result_info + f"\nMSD parameters: {msd_parameters}"
-        result_info = result_info + f"\nMPD parameters: {mpd_parameters}"
+        if not self.generator_only:
+            result_info = result_info + f"\nGenerator parameters: {gen_parameters}"
+            result_info = result_info + f"\nMSD parameters: {msd_parameters}"
+            result_info = result_info + f"\nMPD parameters: {mpd_parameters}"
         result_info = result_info + f"\nTrainable parameters: {trainable_parameters}"
 
         return result_info
