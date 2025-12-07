@@ -2,7 +2,7 @@ defaults:
   - model: hifi
   - datasets: custom
   - dataloader: base
-  - transforms: example_only_instance
+  - transforms: only_instance
   - _self_
 inferencer:
   device_tensors: ["spectrogram"] # which tensors should be on device (ex. GPU)

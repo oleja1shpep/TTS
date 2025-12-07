@@ -13,9 +13,9 @@ class HiFiGan(nn.Module):
     def __init__(self, hidden=512, kernels_u=[16, 16, 4, 4], generator_only=False):
         """
         Args:
-            n_feats (int): number of input features.
-            n_tokens (int): number of tokens in the vocabulary.
-            fc_hidden (int): number of hidden features.
+            hidden (int): number of hidden features in generator
+            kernels_u list[int]: kernels for generator
+            generator_only (bool): wether to create only generator
         """
         super().__init__()
         self.generator_only = generator_only

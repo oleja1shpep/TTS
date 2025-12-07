@@ -1,10 +1,8 @@
 import json
-import os
-import shutil
 from pathlib import Path
+from typing import Any
 
 import torchaudio
-import wget
 from tqdm import tqdm
 
 from src.datasets.base_dataset import BaseDataset
@@ -33,7 +31,7 @@ class LJspeechDataset(BaseDataset):
                 json.dump(index, f, indent=2)
         return index
 
-    def _create_index(self, part="train"):
+    def _create_index(self, part="train") -> list[dict[str, Any]]:
         index = []
         split_dir = self._data_dir
 
@@ -54,5 +52,4 @@ class LJspeechDataset(BaseDataset):
                         "id": id,
                     }
                 )
-
         return index

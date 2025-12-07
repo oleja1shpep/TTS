@@ -4,7 +4,7 @@ defaults:
   - metrics: tts
   - datasets: ljspeech
   - dataloader: base
-  - transforms: example_only_instance
+  - transforms: only_instance
   - _self_
 g_optimizer:
   _target_: torch.optim.AdamW

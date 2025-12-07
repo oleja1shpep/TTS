@@ -1,11 +1,7 @@
-from pathlib import Path
-
-import pandas as pd
 import torch
 
 from src.logger.utils import plot_spectrogram
 from src.metrics.tracker import MetricTracker
-from src.metrics.utils import calc_cer, calc_wer
 from src.trainer.base_trainer import BaseTrainer
 from src.transforms import MelSpectrogramConfig
 
@@ -52,9 +48,12 @@ class Trainer(BaseTrainer):
             metric_funcs = self.metrics["train"]
             self.d_optimizer.zero_grad()
 
+        # AMP
         with torch.autocast(device_type="cuda"):
             pred_audio: torch.Tensor = self.model.generator(**batch)
-            pred_audio = self.cut_audio(pred_audio, batch["audio"])
+            pred_audio = self.cut_audio(
+                pred_audio, batch["audio"]
+            )  # make predicted audio the same length as original
 
             if self.is_train:
                 s_outputs = self.model.msd(**batch, pred_audio=pred_audio.detach())

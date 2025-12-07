@@ -78,6 +78,7 @@ class BaseDataset(Dataset):
             "id": data_dict["id"],
         }
 
+        # if there is audio path then we dont need text
         if "audio_path" in data_dict:
             audio_path = data_dict["audio_path"]
 
@@ -92,6 +93,7 @@ class BaseDataset(Dataset):
             instance_data["audio"] = audio
             instance_data["spectrogram"] = spectrogram
             instance_data["audio_len"] = audio_len
+        # if there is no audio_path then we need text
         else:
             instance_data["text"] = data_dict["text"]
 

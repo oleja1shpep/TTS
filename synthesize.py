@@ -15,9 +15,8 @@ warnings.filterwarnings("ignore", category=UserWarning)
 @hydra.main(version_base=None, config_path="src/configs", config_name="synthesize")
 def main(config):
     """
-    Main script for inference. Instantiates the model, metrics, and
-    dataloaders. Runs Inferencer to calculate metrics and (or)
-    save predictions.
+    Main script for inference. Instantiates the model, and
+    dataloaders. Runs Inferencer to calc and save predictions.
 
     Args:
         config (DictConfig): hydra experiment config.

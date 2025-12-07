@@ -19,6 +19,12 @@ class ResBlock(nn.Module):
         dilations : List[List[int]]
             A list of lists of dilations
         """
+        """
+        Args:
+            hidden (int): number of hidden features
+            kernel_size (int): kernel size for convs
+            dilations list[list[int]]: a 2D list of dilations for convs
+        """
         super().__init__()
 
         self.dilations = dilations
@@ -112,6 +118,10 @@ class MRFBlock(nn.Module):
     """
 
     def __init__(self, hidden):
+        """
+        Args:
+            hidden (int): number of hidden features.
+        """
         super().__init__()
         self.kernels_r = [3, 7, 11]
         dilations = [[[1, 1], [3, 1], [5, 1]] for _ in range(len(self.kernels_r))]
@@ -144,9 +154,8 @@ class Generator(nn.Module):
     def __init__(self, hidden=512, kernels_u=[16, 16, 4, 4]):
         """
         Args:
-            n_feats (int): number of input features.
-            n_tokens (int): number of tokens in the vocabulary.
-            fc_hidden (int): number of hidden features.
+            hidden (int): number of hidden features.
+            kernels_u (int): kernels for Transpose Conv
         """
         super().__init__()
 

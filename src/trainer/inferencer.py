@@ -96,19 +96,16 @@ class Inferencer(BaseTrainer):
 
     def process_batch(self, batch_idx, batch, part):
         """
-        Run batch through the model, compute metrics, and
+        Run batch through the model and
         save predictions to disk.
 
         Save directory is defined by save_path in the inference
-        config and current partition.
+        config
 
         Args:
             batch_idx (int): the index of the current batch.
             batch (dict): dict-based batch containing the data from
                 the dataloader.
-            metrics (MetricTracker): MetricTracker object that computes
-                and aggregates the metrics. The metrics depend on the type
-                of the partition (train or inference).
             part (str): name of the partition. Used to define proper saving
                 directory.
         Returns:
@@ -116,7 +113,7 @@ class Inferencer(BaseTrainer):
                 the dataloader (possibly transformed via batch transform)
                 and model outputs.
         """
-        # BATCH SIZE = 1 important
+        # BATCH SIZE = 1 important for clear audio
 
         if ("spectrogram" not in batch) or (batch["spectrogram"] is None):
             mel_output, _, _, _ = self.acoustic_model.encode_text(batch["text"])
@@ -151,15 +148,15 @@ class Inferencer(BaseTrainer):
         Plot spectrogram
 
         Args:
-            spectrogram (Tensor): spectrogram tensor.
-            name (None | str): optional name.
+            spectrogram (Tensor): spectrogram tensor
+            pred_spectrogram (Tensor): predicted spectrogram tensor
         Returns:
             image (Image): image of the spectrogram
         """
         spec_path = self.save_path / "spectrograms"
         spec_path.mkdir(exist_ok=True, parents=True)
 
-        fig, ax = plt.subplots(2, 1, figsize=(20, 11))
+        _, ax = plt.subplots(2, 1, figsize=(20, 11))
         ax[0].pcolormesh(spectrogram)
         ax[0].set_title("target")
 

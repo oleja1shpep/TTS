@@ -53,7 +53,7 @@ class MelSpectrogram(nn.Module):
 
     def forward(self, audio: torch.Tensor) -> torch.Tensor:
         """
-        :param audio: Expected shape is [B, T]
+        :param audio: Expected shape is [B, 1, T]
         :return: Shape is [B, n_mels, T']
         """
 

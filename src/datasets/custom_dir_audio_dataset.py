@@ -10,7 +10,7 @@ class CustomDirAudioDataset(BaseDataset):
         index = []
         for path in Path(data_dir).iterdir():
             entry = {}
-            if use_audio:
+            if use_audio:  # if using dataset with audios
                 if path.suffix in [".mp3", ".wav", ".flac", ".m4a"]:
                     entry["id"] = path.stem
                     entry["audio_path"] = str(path.absolute().resolve())
@@ -21,6 +21,7 @@ class CustomDirAudioDataset(BaseDataset):
                 if len(entry) > 0:
                     index.append(entry)
             else:
+                # if using dataset with text transcriptions
                 if path.suffix in [".txt"]:
                     entry["id"] = path.stem
                     with path.open() as f:

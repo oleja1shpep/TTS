@@ -34,7 +34,8 @@ def collate_fn(dataset_items: list[dict]):
     else:
         batch["audio"] = None
 
-    batch["id"] = [item["id"] for item in dataset_items]
+    batch["id"] = [item["id"] for item in dataset_items]  # always in dataset
+
     batch["text"] = (
         [item["text"] for item in dataset_items] if "text" in dataset_items[0] else None
     )

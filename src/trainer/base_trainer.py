@@ -578,6 +578,8 @@ class BaseTrainer:
         if (
             checkpoint["config"]["g_optimizer"] != self.config["g_optimizer"]
             or checkpoint["config"]["g_lr_scheduler"] != self.config["g_lr_scheduler"]
+            or checkpoint["config"]["d_optimizer"] != self.config["d_optimizer"]
+            or checkpoint["config"]["d_lr_scheduler"] != self.config["d_lr_scheduler"]
         ):
             self.logger.warning(
                 "Warning: Optimizer or lr_scheduler given in the config file is different "
@@ -613,6 +615,7 @@ class BaseTrainer:
         checkpoint = torch.load(pretrained_path, self.device)
 
         if checkpoint.get("state_dict") is not None:
+            # strict = False for ability to load only generator
             self.model.load_state_dict(checkpoint["state_dict"], strict=False)
         else:
             self.model.load_state_dict(checkpoint)
