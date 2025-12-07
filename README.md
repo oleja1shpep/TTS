@@ -42,11 +42,11 @@ Follow these steps to install the project:
    cd ..
    ```
 
-3. Load model checkpoints
+3. Load model checkpoint
 
    ```
    mkdir pretrained
-   gdown https://drive.google.com/uc?id=1HsPRh5tB3A-n42X2F3Keycth5_wi7k_a -O pretrained/model_best.pth
+   gdown https://drive.google.com/uc?id=16ci_beU3km20_ZFZ4VOFpr4KbIUbKCMi -O pretrained/model_best.pth
    ```
 
 ## How To Use
