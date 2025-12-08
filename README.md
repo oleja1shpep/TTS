@@ -62,11 +62,16 @@ Where `CONFIG_NAME` is a config from `src/configs` and `HYDRA_CONFIG_ARGUMENTS` 
 To run inference (synthesize audio from transcriptions or re-synthesize audio):
 
 ```bash
-python3 synthesize.py \
-inferencer.inputs_dir="path/to/transcriptions/dir" \
+# resynthesize - if True, then inputs_dir should contain audio samples, else - text transctriptions
+# save_mel - whether to save mel spectrograms to outputs_dir/spectrograms folder
+
+python synthesize.py \
+inferencer.inputs_dir="path/to/transcriptions/or/audio/dir" \
 inferencer.outputs_dir="path/to/output/dir" \
-inferencer.resynthesize=False \ # if True - resynthesizes audio in inputs_dir
-inferencer.save_mel=False # if True - saves target and pred Mel spectrograms in outputs_dir/spectrograms
+inferencer.from_pretrained="path/to/model/checkpoint/file" \
+inferencer.resynthesize=False \
+inferencer.save_mel=False
+
 ```
 
 ## Credits
