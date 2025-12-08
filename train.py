@@ -24,6 +24,7 @@ def main(config):
     Args:
         config (DictConfig): hydra experiment config.
     """
+    torch.backends.cudnn.benchmark = True
     set_random_seed(config.trainer.seed)
 
     project_config = OmegaConf.to_container(config)
