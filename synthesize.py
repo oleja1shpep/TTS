@@ -30,7 +30,14 @@ def main(config):
 
     # setup data_loader instances
     # batch_transforms should be put on device
-    dataloaders, batch_transforms = get_dataloaders(config, device)
+
+    use_dataset = config.inferencer.input_text is None
+
+    if use_dataset:
+        dataloaders, batch_transforms = get_dataloaders(config, device)
+    else:
+        dataloaders = None
+        batch_transforms = None
 
     # build model architecture, then print to console
     model = instantiate(config.model, generator_only=True).to(device)
@@ -48,8 +55,17 @@ def main(config):
         save_path=save_path,
         skip_model_load=False,
     )
+    if use_dataset:
+        inferencer.run_inference()
+    else:
+        batch = {
+            "id": [config.inferencer.save_name],
+            "text": [config.inferencer.input_text],
+        }
+        with torch.no_grad():
+            inferencer.process_batch(0, batch, "")
 
-    inferencer.run_inference()
+    print("DONE")
 
 
 if __name__ == "__main__":

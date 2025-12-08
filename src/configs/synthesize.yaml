@@ -13,6 +13,8 @@ inferencer:
   seed: 1
   from_pretrained: "pretrained/model_best_tuned_tuned.pth" # path to the pretrained model
   save_mel: False
+  input_text: null
+  save_name: "output"
 dataloader:
   batch_size: 1
 datasets:

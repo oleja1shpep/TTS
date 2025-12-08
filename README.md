@@ -63,12 +63,16 @@ To run inference (synthesize audio from transcriptions or re-synthesize audio):
 ```bash
 # resynthesize - if True, then inputs_dir should contain audio samples, else - text transctriptions
 # save_mel - whether to save mel spectrograms to outputs_dir/spectrograms folder
+# input_text - if passed then the dataset from inputs_dir will be ignored
+# save_name - the save name for audio renerated from input_text
 
 python synthesize.py \
 inferencer.inputs_dir="path/to/transcriptions/or/audio/dir" \
 inferencer.outputs_dir="path/to/output/dir" \
 inferencer.from_pretrained="path/to/model/checkpoint/file" \
 inferencer.resynthesize=False \
+inferencer.input_text=null \
+inferencer.save_name="audio_name" \
 inferencer.save_mel=False
 
 ```
